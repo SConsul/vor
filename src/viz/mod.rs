@@ -10,6 +10,7 @@
 mod bars;
 mod color;
 mod flame;
+mod layout;
 mod metric;
 mod show;
 mod state;

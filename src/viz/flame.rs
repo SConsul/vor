@@ -112,26 +112,23 @@ fn handle_zoom_pan(ui: &egui::Ui, resp: &egui::Response, rect: Rect, flame_view:
         *flame_view = FlameView::FULL;
         return;
     }
+    // Only consume scroll / pinch when the cursor is over the chart;
+    // otherwise the parent ScrollArea should still scroll the panel.
     if let Some(pos) = resp.hover_pos() {
-        let wheel = ui.input(|i| i.smooth_scroll_delta.y);
-        if wheel.abs() > 0.0 {
-            // Position under the cursor in view-space [start, end).
+        // Steal scroll-wheel + pinch from the parent ScrollArea so they
+        // drive the zoom instead of scrolling the panel.
+        let (wheel, pinch) = ui.input_mut(|i| {
+            let w = i.smooth_scroll_delta.y;
+            let p = i.zoom_delta();
+            // Zero the delta so the parent ScrollArea sees nothing to
+            // scroll. `consume_*` would be ideal but isn't exposed.
+            i.smooth_scroll_delta = egui::Vec2::ZERO;
+            (w, p)
+        });
+        let zoom = wheel_zoom_factor(wheel) * pinch;
+        if (zoom - 1.0).abs() > 1e-6 {
             let fx = ((pos.x - rect.left()) / rect.width()).clamp(0.0, 1.0);
-            let anchor = flame_view.start + fx * flame_view.width();
-            let zoom = if wheel > 0.0 { 1.0 / 1.2 } else { 1.2 };
-            let new_w = (flame_view.width() * zoom).clamp(MIN_VIEW_WIDTH, 1.0);
-            let mut new_start = anchor - fx * new_w;
-            let mut new_end = new_start + new_w;
-            if new_start < 0.0 {
-                new_end -= new_start;
-                new_start = 0.0;
-            }
-            if new_end > 1.0 {
-                new_start -= new_end - 1.0;
-                new_end = 1.0;
-            }
-            flame_view.start = new_start.max(0.0);
-            flame_view.end = new_end.min(1.0);
+            apply_zoom(flame_view, fx, zoom);
         }
     }
     if resp.dragged() {
@@ -140,6 +137,35 @@ fn handle_zoom_pan(ui: &egui::Ui, resp: &egui::Response, rect: Rect, flame_view:
         flame_view.start = new_start;
         flame_view.end = new_start + flame_view.width();
     }
+}
+
+/// Map a wheel-delta y to a multiplicative zoom factor. Up = zoom
+/// in (>1), down = zoom out (<1). Returns 1.0 when there's no scroll.
+fn wheel_zoom_factor(wheel_y: f32) -> f32 {
+    if wheel_y.abs() < 1e-3 {
+        return 1.0;
+    }
+    // 1.2× per "click" of wheel, sign by direction. Trackpad scroll
+    // emits many small deltas; raising to (wheel/120) gives a smooth
+    // response near the wheel-click rate most mice use.
+    1.2_f32.powf(wheel_y / 120.0)
+}
+
+fn apply_zoom(flame_view: &mut FlameView, fx: f32, zoom: f32) {
+    let anchor = flame_view.start + fx * flame_view.width();
+    let new_w = (flame_view.width() / zoom).clamp(MIN_VIEW_WIDTH, 1.0);
+    let mut new_start = anchor - fx * new_w;
+    let mut new_end = new_start + new_w;
+    if new_start < 0.0 {
+        new_end -= new_start;
+        new_start = 0.0;
+    }
+    if new_end > 1.0 {
+        new_start -= new_end - 1.0;
+        new_end = 1.0;
+    }
+    flame_view.start = new_start.max(0.0);
+    flame_view.end = new_end.min(1.0);
 }
 
 fn draw_zoom_axis(painter: &egui::Painter, rect: Rect, frame_dur_ns: f32, view: FlameView) {

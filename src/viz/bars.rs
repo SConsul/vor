@@ -1,6 +1,7 @@
 use egui::{Color32, Rect, Sense, Stroke, Vec2, pos2};
 
 use crate::viz::color::health_color;
+use crate::viz::layout::PlotLayout;
 use crate::viz::state::{PanelConfig, PanelState};
 
 const BARS_H: f32 = 80.0;
@@ -22,19 +23,10 @@ pub(super) fn bars_row(ui: &mut egui::Ui, state: &mut PanelState) {
         return;
     }
 
-    let slot_w = rect.width() / history_capacity as f32;
-    let bar_w = (slot_w - 1.0).max(1.0);
-    let y_max = (bar_warn_threshold * 1.5) as f32;
     let n = state.system.len();
-    let base_x = rect.right() - n as f32 * slot_w;
-    let slot_to_idx = |x: f32| -> Option<usize> {
-        let rel = (x - base_x) / slot_w;
-        if rel < 0.0 {
-            return None;
-        }
-        let idx = rel as usize;
-        (idx < n).then_some(idx)
-    };
+    let layout = PlotLayout::new(rect, n, state.selection, history_capacity);
+    let bar_w = (layout.slot_w - 1.0).max(1.0);
+    let y_max = (bar_warn_threshold * 1.5) as f32;
 
     // 60 / 30 FPS guidelines.
     let y_good = rect.bottom() - rect.height() * (bar_good_threshold as f32 / y_max);
@@ -48,9 +40,9 @@ pub(super) fn bars_row(ui: &mut egui::Ui, state: &mut PanelState) {
         Stroke::new(1.0, Color32::from_rgb(231, 76, 60)),
     );
 
-    for (i, sample) in state.system.iter().enumerate() {
-        let frame_ms = sample.frame_ns as f64 / 1e6;
-        let x = base_x + i as f32 * slot_w;
+    for i in layout.range.clone() {
+        let frame_ms = state.system[i].frame_ns as f64 / 1e6;
+        let x = layout.base_x + (i - layout.range.start) as f32 * layout.slot_w;
         let h = (frame_ms as f32 / y_max).clamp(0.02, 1.0) * rect.height();
         let bar_rect =
             Rect::from_min_max(pos2(x, rect.bottom() - h), pos2(x + bar_w, rect.bottom()));
@@ -61,52 +53,38 @@ pub(super) fn bars_row(ui: &mut egui::Ui, state: &mut PanelState) {
         );
     }
 
-    // Selection overlay (drawn before cursor so cursor stays on top).
-    if let Some((lo, hi)) = state.selection {
-        let xa = base_x + lo as f32 * slot_w;
-        let xb = base_x + (hi + 1) as f32 * slot_w;
-        painter.rect_filled(
-            Rect::from_min_max(pos2(xa, rect.top()), pos2(xb, rect.bottom())),
-            0.0,
-            Color32::from_rgba_unmultiplied(120, 180, 240, 50),
+    // Pinned + hover cursors. Hover only renders when no pin is set.
+    if let Some(idx) = state.pinned
+        && let Some(x) = layout.cursor_x(idx)
+    {
+        painter.line_segment(
+            [pos2(x, rect.top()), pos2(x, rect.bottom())],
+            Stroke::new(1.5, Color32::WHITE),
+        );
+    } else if let Some(pos) = resp.hover_pos()
+        && let Some(idx) = hover_to_idx(&layout, pos.x)
+        && let Some(x) = layout.cursor_x(idx)
+    {
+        painter.line_segment(
+            [pos2(x, rect.top()), pos2(x, rect.bottom())],
+            Stroke::new(1.0, Color32::from_gray(180)),
         );
     }
 
-    let cursor_x = |idx: usize| base_x + idx as f32 * slot_w + bar_w * 0.5;
-    match state.pinned {
-        Some(idx) if idx < n => {
-            let x = cursor_x(idx);
-            painter.line_segment(
-                [pos2(x, rect.top()), pos2(x, rect.bottom())],
-                Stroke::new(1.5, Color32::WHITE),
-            );
-        }
-        Some(_) | None => {
-            if let Some(pos) = resp.hover_pos()
-                && let Some(idx) = slot_to_idx(pos.x)
-            {
-                let x = cursor_x(idx);
-                painter.line_segment(
-                    [pos2(x, rect.top()), pos2(x, rect.bottom())],
-                    Stroke::new(1.0, Color32::from_gray(180)),
-                );
-            }
-        }
-    }
-
-    // Drag → selection (pinning to the slowest frame inside it
-    // while the drag is live so the flame chart + plots focus on
-    // where the spike happened).
+    // Drag → selection (pinning to the slowest frame inside it so
+    // the flame chart drills into the spike that motivated it).
     if resp.drag_started()
         && let Some(pos) = resp.interact_pointer_pos()
-        && let Some(idx) = slot_to_idx(pos.x)
+        && let Some(idx) = hover_to_idx(&layout, pos.x)
     {
+        // Pre-existing selection means we're entering a *new* drag
+        // from a zoomed view; map back to absolute indices.
         state.selection = Some((idx, idx));
         state.pinned = Some(idx);
     }
     if resp.dragged()
         && let Some(pos) = resp.interact_pointer_pos()
-        && let Some(idx) = slot_to_idx(pos.x)
+        && let Some(idx) = hover_to_idx(&layout, pos.x)
         && let Some((anchor, _)) = state.selection
     {
         let (lo, hi) = if anchor <= idx {
@@ -119,11 +97,21 @@ pub(super) fn bars_row(ui: &mut egui::Ui, state: &mut PanelState) {
     }
     if resp.clicked()
         && let Some(pos) = resp.interact_pointer_pos()
-        && let Some(idx) = slot_to_idx(pos.x)
+        && let Some(idx) = hover_to_idx(&layout, pos.x)
     {
         state.selection = None;
         state.pinned = Some(idx);
     }
+}
+
+fn hover_to_idx(layout: &PlotLayout, x: f32) -> Option<usize> {
+    let rel = (x - layout.base_x) / layout.slot_w;
+    if rel < 0.0 {
+        return None;
+    }
+    let local = rel as usize;
+    let idx = layout.range.start + local;
+    (idx < layout.range.end).then_some(idx)
 }
 
 fn slowest_in_range(state: &PanelState, lo: usize, hi: usize) -> Option<usize> {
