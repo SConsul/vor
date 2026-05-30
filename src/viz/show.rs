@@ -31,7 +31,13 @@ pub fn show<R>(
     ui.separator();
 
     let frame_view = state.view.lock();
-    flame_chart::<R>(ui, &frame_view, state.system.len(), state.pinned);
+    flame_chart::<R>(
+        ui,
+        &frame_view,
+        state.system.len(),
+        state.pinned,
+        &mut state.flame_view,
+    );
     drop(frame_view);
     ui.separator();
 

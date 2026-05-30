@@ -11,7 +11,8 @@ use crate::viz::system::{SystemSample, sample};
 /// - puffin's `GlobalFrameView` (flame-chart frame buffer);
 /// - vor's own [`SystemSample`] ring (frame_ms / memory_mb /
 ///   io_ms / io_MB), pushed each [`tick`](Self::tick);
-/// - cursor pin state.
+/// - cursor pin state;
+/// - flame-chart time window (zoom + pan).
 ///
 /// Caller maintains their own `VecDeque<R>` of workload records;
 /// vor's system ring runs in parallel.
@@ -21,6 +22,31 @@ pub struct PanelState {
     pub(super) system: VecDeque<SystemSample>,
     pub(super) last_tick: Option<Instant>,
     pub(super) config: PanelConfig,
+    /// Visible time slice of the pinned/latest frame in the flame
+    /// chart, normalized to `[0.0, 1.0]`. `FULL` = whole frame.
+    pub(super) flame_view: FlameView,
+}
+
+/// Visible time slice of the flame chart.
+///
+/// `start` and `end` are normalized fractions of the displayed
+/// frame's duration; `(0.0, 1.0)` = whole frame, narrower windows
+/// zoom in. `end > start` is invariant.
+#[derive(Clone, Copy)]
+pub(super) struct FlameView {
+    pub start: f32,
+    pub end: f32,
+}
+
+impl FlameView {
+    pub(super) const FULL: Self = Self {
+        start: 0.0,
+        end: 1.0,
+    };
+
+    pub(super) fn width(self) -> f32 {
+        self.end - self.start
+    }
 }
 
 impl PanelState {
@@ -31,6 +57,7 @@ impl PanelState {
             system: VecDeque::with_capacity(config.history_capacity),
             last_tick: None,
             config,
+            flame_view: FlameView::FULL,
         }
     }
 
@@ -82,6 +109,11 @@ impl PanelState {
         } else {
             self.pin_latest();
         }
+    }
+
+    /// Restore the flame chart's time slice to the whole frame.
+    pub const fn reset_flame_zoom(&mut self) {
+        self.flame_view = FlameView::FULL;
     }
 }
 

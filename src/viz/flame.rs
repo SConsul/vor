@@ -5,16 +5,29 @@ use egui::{Align2, Color32, FontId, Rect, Sense, Vec2, pos2};
 use puffin::{FrameData, FrameView, Reader, ScopeDetails, ScopeId, Stream};
 
 use crate::viz::color::hash_color;
+use crate::viz::state::FlameView;
 
 const ROW_H: f32 = 22.0;
+/// Smallest window width (fraction of full frame); roughly a 1000×
+/// zoom limit. Tight enough to see sub-µs scopes in a 16 ms frame.
+const MIN_VIEW_WIDTH: f32 = 1e-3;
 
 pub(super) fn flame_chart<R>(
     ui: &mut egui::Ui,
     view: &FrameView,
     history_len: usize,
     pinned: Option<usize>,
+    flame_view: &mut FlameView,
 ) {
-    ui.label(egui::RichText::new("Flame · pinned / latest frame").strong());
+    ui.horizontal(|ui| {
+        ui.label(
+            egui::RichText::new("Flame · pinned / latest frame · scroll = zoom · drag = pan")
+                .strong(),
+        );
+        if flame_view.width() < 1.0 - 1e-6 && ui.small_button("⤺ reset zoom").clicked() {
+            *flame_view = FlameView::FULL;
+        }
+    });
 
     let recent: Vec<Arc<FrameData>> = view.recent_frames().cloned().collect();
     let frame = pick_frame::<R>(&recent, history_len, pinned);
@@ -50,9 +63,16 @@ pub(super) fn flame_chart<R>(
     let max_depth = blocks.iter().map(|b| b.depth).max().unwrap_or(0);
     let height = ROW_H * (max_depth as f32 + 1.0);
 
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), height), Sense::hover());
+    let (rect, resp) = ui.allocate_exact_size(
+        Vec2::new(ui.available_width(), height),
+        Sense::click_and_drag(),
+    );
+    handle_zoom_pan(ui, &resp, rect, flame_view);
+
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, 2.0, Color32::from_gray(20));
+
+    let win_w = flame_view.width().max(MIN_VIEW_WIDTH);
     for Block {
         depth,
         name,
@@ -60,12 +80,18 @@ pub(super) fn flame_chart<R>(
         dur_ns,
     } in &blocks
     {
-        let x0 = (*start_ns - frame_start) as f32 / frame_dur;
-        let w = *dur_ns as f32 / frame_dur;
+        let frac_start = (*start_ns - frame_start) as f32 / frame_dur;
+        let frac_w = *dur_ns as f32 / frame_dur;
+        let frac_end = frac_start + frac_w;
+        if frac_end <= flame_view.start || frac_start >= flame_view.end {
+            continue;
+        }
+        let x0 = ((frac_start - flame_view.start) / win_w).max(0.0);
+        let x1 = ((frac_end - flame_view.start) / win_w).min(1.0);
         let y = rect.top() + *depth as f32 * ROW_H;
-        let block = Rect::from_min_size(
+        let block = Rect::from_min_max(
             pos2(rect.left() + x0 * rect.width(), y + 1.0),
-            Vec2::new((w * rect.width()).max(1.0), ROW_H - 2.0),
+            pos2(rect.left() + x1 * rect.width(), y + ROW_H - 1.0),
         );
         painter.rect_filled(block, 2.0, hash_color(name));
         if block.width() >= 28.0 {
@@ -78,6 +104,60 @@ pub(super) fn flame_chart<R>(
             );
         }
     }
+    draw_zoom_axis(&painter, rect, frame_dur, *flame_view);
+}
+
+fn handle_zoom_pan(ui: &egui::Ui, resp: &egui::Response, rect: Rect, flame_view: &mut FlameView) {
+    if resp.double_clicked() {
+        *flame_view = FlameView::FULL;
+        return;
+    }
+    if let Some(pos) = resp.hover_pos() {
+        let wheel = ui.input(|i| i.smooth_scroll_delta.y);
+        if wheel.abs() > 0.0 {
+            // Position under the cursor in view-space [start, end).
+            let fx = ((pos.x - rect.left()) / rect.width()).clamp(0.0, 1.0);
+            let anchor = flame_view.start + fx * flame_view.width();
+            let zoom = if wheel > 0.0 { 1.0 / 1.2 } else { 1.2 };
+            let new_w = (flame_view.width() * zoom).clamp(MIN_VIEW_WIDTH, 1.0);
+            let mut new_start = anchor - fx * new_w;
+            let mut new_end = new_start + new_w;
+            if new_start < 0.0 {
+                new_end -= new_start;
+                new_start = 0.0;
+            }
+            if new_end > 1.0 {
+                new_start -= new_end - 1.0;
+                new_end = 1.0;
+            }
+            flame_view.start = new_start.max(0.0);
+            flame_view.end = new_end.min(1.0);
+        }
+    }
+    if resp.dragged() {
+        let pan = -(resp.drag_delta().x / rect.width()) * flame_view.width();
+        let new_start = (flame_view.start + pan).clamp(0.0, 1.0 - flame_view.width());
+        flame_view.start = new_start;
+        flame_view.end = new_start + flame_view.width();
+    }
+}
+
+fn draw_zoom_axis(painter: &egui::Painter, rect: Rect, frame_dur_ns: f32, view: FlameView) {
+    if view.width() >= 1.0 - 1e-6 {
+        return;
+    }
+    let win_ms = view.width() as f64 * frame_dur_ns as f64 / 1e6;
+    let start_ms = view.start as f64 * frame_dur_ns as f64 / 1e6;
+    painter.text(
+        pos2(rect.left() + 4.0, rect.top() + 2.0),
+        Align2::LEFT_TOP,
+        format!(
+            "[{start_ms:.3}–{:.3} ms · width {win_ms:.3} ms]",
+            start_ms + win_ms
+        ),
+        FontId::monospace(10.0),
+        Color32::from_gray(180),
+    );
 }
 
 struct Block {
