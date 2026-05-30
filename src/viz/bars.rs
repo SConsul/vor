@@ -71,18 +71,21 @@ pub(super) fn bars_row(ui: &mut egui::Ui, state: &mut PanelState) {
         );
     }
 
-    // Drag → selection (pinning to the slowest frame inside it so
-    // the flame chart drills into the spike that motivated it).
-    if resp.drag_started()
+    // Shift+drag → range selection (pinning to the slowest frame
+    // inside it so the flame chart drills into the spike that
+    // motivated it). Plain drag scrubs the pin without selecting, so
+    // a stray drag never freezes the panel on a range.
+    let shift = ui.input(|i| i.modifiers.shift);
+    if shift
+        && resp.drag_started()
         && let Some(pos) = resp.interact_pointer_pos()
         && let Some(idx) = hover_to_idx(&layout, pos.x)
     {
-        // Pre-existing selection means we're entering a *new* drag
-        // from a zoomed view; map back to absolute indices.
         state.selection = Some((idx, idx));
         state.pinned = Some(idx);
     }
-    if resp.dragged()
+    if shift
+        && resp.dragged()
         && let Some(pos) = resp.interact_pointer_pos()
         && let Some(idx) = hover_to_idx(&layout, pos.x)
         && let Some((anchor, _)) = state.selection
@@ -95,7 +98,7 @@ pub(super) fn bars_row(ui: &mut egui::Ui, state: &mut PanelState) {
         state.selection = Some((lo, hi));
         state.pinned = slowest_in_range(state, lo, hi).or(Some(idx));
     }
-    if resp.clicked()
+    if (resp.clicked() || (!shift && resp.dragged()))
         && let Some(pos) = resp.interact_pointer_pos()
         && let Some(idx) = hover_to_idx(&layout, pos.x)
     {

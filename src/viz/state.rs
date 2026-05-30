@@ -25,9 +25,9 @@ pub struct PanelState {
     /// Visible time slice of the pinned/latest frame in the flame
     /// chart, normalized to `[0.0, 1.0]`. `FULL` = whole frame.
     pub(super) flame_view: FlameView,
-    /// `(lo, hi)` inclusive system-ring indices selected by a drag
-    /// on the bars row. `Some(_)` keeps the panel paused so the
-    /// indices don't shift under the user.
+    /// `(lo, hi)` inclusive system-ring indices selected by a
+    /// shift+drag on the bars row. `Some(_)` keeps the panel paused
+    /// so the indices don't shift under the user.
     pub(super) selection: Option<(usize, usize)>,
 }
 
