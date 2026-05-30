@@ -1,4 +1,4 @@
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 
 use puffin::GlobalFrameView;
 use web_time::Instant;
@@ -22,6 +22,12 @@ pub struct PanelState {
     pub(super) system: VecDeque<SystemSample>,
     pub(super) last_tick: Option<Instant>,
     pub(super) config: PanelConfig,
+    /// Per-GPU-phase nanosecond rings, keyed by the
+    /// `&'static str` name passed to [`record_gpu`](crate::record_gpu).
+    /// Rings stay length-aligned with [`Self::system`]: phases push
+    /// 0 each tick when not reported. New phase names start with
+    /// leading zeros so they align at insertion time.
+    pub(super) gpu_phases: BTreeMap<&'static str, VecDeque<u64>>,
     /// Visible time slice of the pinned/latest frame in the flame
     /// chart, normalized to `[0.0, 1.0]`. `FULL` = whole frame.
     pub(super) flame_view: FlameView,
@@ -61,6 +67,7 @@ impl PanelState {
             system: VecDeque::with_capacity(config.history_capacity),
             last_tick: None,
             config,
+            gpu_phases: BTreeMap::new(),
             flame_view: FlameView::FULL,
             selection: None,
         }
@@ -68,7 +75,8 @@ impl PanelState {
 
     /// Record one displayed frame: mark a puffin frame boundary
     /// (so its scope ring slices the just-completed frame), sample
-    /// system metrics, and push them to the ring.
+    /// system metrics, drain the GPU phase accumulator, and push
+    /// them all to the rings.
     ///
     /// Caller should push their `R` workload record exactly once
     /// per `tick` to keep the workload ring aligned with vor's
@@ -80,6 +88,37 @@ impl PanelState {
             self.config.history_capacity,
             &mut self.last_tick,
         );
+        self.sample_gpu();
+    }
+
+    fn sample_gpu(&mut self) {
+        let drained = crate::drain_gpu();
+        let cap = self.config.history_capacity;
+        let target_len = self.system.len();
+        // Aggregate this frame's records by phase name.
+        let mut by_name: std::collections::HashMap<&'static str, u64> =
+            std::collections::HashMap::with_capacity(drained.len());
+        for (name, ns) in drained {
+            *by_name.entry(name).or_insert(0) += ns;
+        }
+        // Extend known phase rings (push 0 if missing this frame).
+        for (name, ring) in self.gpu_phases.iter_mut() {
+            let v = by_name.remove(name).unwrap_or(0);
+            if ring.len() >= cap {
+                ring.pop_front();
+            }
+            ring.push_back(v);
+        }
+        // Introduce any newly-seen phase names with leading zeros
+        // so they align with `system` at insertion time.
+        for (name, v) in by_name {
+            let mut ring = VecDeque::with_capacity(cap);
+            for _ in 0..target_len.saturating_sub(1) {
+                ring.push_back(0);
+            }
+            ring.push_back(v);
+            self.gpu_phases.insert(name, ring);
+        }
     }
 
     /// Index into the history ring (front-to-back order, latest at
