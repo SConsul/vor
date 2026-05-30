@@ -7,22 +7,30 @@ use crate::viz::metric::Metric;
 /// One frame's worth of vor-owned system metrics.
 ///
 /// Populated by [`PanelState::tick`](super::state::PanelState::tick)
-/// once per displayed frame. The accompanying caller `VecDeque<R>`
-/// of workload records lives outside vor; both rings stay
-/// aligned as long as the caller pushes their record exactly when
-/// they call `tick`.
+/// once per displayed frame.
 #[derive(Clone, Copy)]
 pub struct SystemSample {
     /// Wall time between this `tick` and the previous one.
     pub frame_ns: u64,
-    /// Resident memory at sample time (RSS on native, JS heap on
-    /// Chromium-web, `0.0` otherwise).
+    /// Resident memory at sample time.
     pub memory_mb: f64,
     /// Wall time spent in I/O between this `tick` and the previous
     /// one, as recorded via [`record_io`](crate::record_io).
     pub io_ns: u64,
     /// Bytes transferred between this `tick` and the previous one.
     pub io_bytes: u64,
+    /// GPU utilization, 0–100. Last value reported via
+    /// [`record_gpu_util`](crate::record_gpu_util).
+    pub gpu_util: f32,
+    /// SM / shader-core utilization, 0–100. Last value reported via
+    /// [`record_gpu_sm`](crate::record_gpu_sm).
+    pub gpu_sm: f32,
+    /// PCIe throughput in bytes per second. Last value reported via
+    /// [`record_pcie_bps`](crate::record_pcie_bps).
+    pub pcie_bps: u64,
+    /// Instantaneous GPU power draw in watts. Last value reported
+    /// via [`record_gpu_power_w`](crate::record_gpu_power_w).
+    pub gpu_power_w: f32,
 }
 
 pub(super) const SYSTEM_METRICS: &[Metric<SystemSample>] = &[
@@ -30,6 +38,10 @@ pub(super) const SYSTEM_METRICS: &[Metric<SystemSample>] = &[
     Metric::new("memory_mb", memory_mb_of, "MB"),
     Metric::new("io_ms", io_ms_of, "ms"),
     Metric::new("io_MB", io_mb_of, "MB"),
+    Metric::new("gpu_util", gpu_util_of, "%"),
+    Metric::new("gpu_sm", gpu_sm_of, "%"),
+    Metric::new("pcie", pcie_mbps_of, "MB/s"),
+    Metric::new("gpu_power", gpu_power_of, "W"),
 ];
 
 const fn frame_ms_of(s: &SystemSample) -> f64 {
@@ -44,13 +56,20 @@ const fn io_ms_of(s: &SystemSample) -> f64 {
 const fn io_mb_of(s: &SystemSample) -> f64 {
     s.io_bytes as f64 / 1e6
 }
+const fn gpu_util_of(s: &SystemSample) -> f64 {
+    s.gpu_util as f64
+}
+const fn gpu_sm_of(s: &SystemSample) -> f64 {
+    s.gpu_sm as f64
+}
+const fn pcie_mbps_of(s: &SystemSample) -> f64 {
+    s.pcie_bps as f64 / 1e6
+}
+const fn gpu_power_of(s: &SystemSample) -> f64 {
+    s.gpu_power_w as f64
+}
 
 /// Sample one frame's system metrics.
-///
-/// Captures `frame_ns` as the wall-time delta since `last_tick`,
-/// reads RSS / JS heap, and drains the I/O accumulator. Caller
-/// should follow this with a push to their workload ring to keep
-/// the two parallel.
 pub(super) fn sample(
     ring: &mut VecDeque<SystemSample>,
     capacity: usize,
@@ -74,5 +93,9 @@ pub(super) fn sample(
         memory_mb,
         io_ns: io.elapsed_ns,
         io_bytes: io.bytes,
+        gpu_util: crate::gpu_sensors::read_gpu_util(),
+        gpu_sm: crate::gpu_sensors::read_gpu_sm(),
+        pcie_bps: crate::gpu_sensors::read_pcie_bps(),
+        gpu_power_w: crate::gpu_sensors::read_gpu_power_w(),
     });
 }

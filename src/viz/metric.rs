@@ -79,51 +79,6 @@ pub(super) fn metric_row<R>(
     });
 }
 
-/// Render one row for a [`record_gpu`](crate::record_gpu)-named
-/// phase. Labeled `gpu::<name>`, values converted ns→ms in place.
-pub(super) fn gpu_phase_row(
-    ui: &mut egui::Ui,
-    name: &str,
-    ring: &VecDeque<u64>,
-    pinned: Option<usize>,
-    selection: Option<(usize, usize)>,
-    plot_w: f32,
-    history_capacity: usize,
-) {
-    let m = Metric::<u64> {
-        name: "",
-        unit: "ms",
-        get: identity_zero,
-        integer: false,
-    };
-    ui.horizontal(|ui| {
-        let display_name = format!("gpu::{name}");
-        ui.add_sized(
-            Vec2::new(LABEL_COL_W, ROW_H),
-            egui::Label::new(display_name.clone()),
-        );
-        let (rect, _) = ui.allocate_exact_size(Vec2::new(plot_w, ROW_H), Sense::hover());
-        let painter = ui.painter_at(rect);
-        painter.rect_filled(rect, 1.0, Color32::from_gray(22));
-
-        if ring.is_empty() {
-            ui.add_sized(
-                Vec2::new(STAT_COL_W, ROW_H),
-                egui::Label::new(format!("—  {}", m.unit)),
-            );
-            return;
-        }
-
-        let samples: Vec<f64> = ring.iter().map(|&ns| ns as f64 / 1e6).collect();
-        let layout = PlotLayout::new(rect, samples.len(), selection, history_capacity);
-        draw_line_plot(&painter, rect, &samples, &layout, hash_color(&display_name));
-        draw_cursor(&painter, rect, &layout, pinned);
-
-        let label = stat_label(&m, &samples, pinned, selection);
-        ui.add_sized(Vec2::new(STAT_COL_W, ROW_H), egui::Label::new(label));
-    });
-}
-
 fn draw_line_plot(
     painter: &egui::Painter,
     rect: egui::Rect,
@@ -167,13 +122,6 @@ fn draw_cursor(
         [pos2(x, rect.top()), pos2(x, rect.bottom())],
         Stroke::new(1.0, Color32::WHITE),
     );
-}
-
-const fn identity_zero(_: &u64) -> f64 {
-    // Phase rows convert ns→ms before calling `stat_label`, so the
-    // extractor is never invoked. It exists only so `Metric` can be
-    // built for the stat formatter.
-    0.0
 }
 
 fn stat_label<R>(

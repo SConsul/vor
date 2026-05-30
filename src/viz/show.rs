@@ -55,17 +55,6 @@ pub fn show<R>(
             capacity,
         );
     }
-    for (name, ring) in &state.gpu_phases {
-        crate::viz::metric::gpu_phase_row(
-            ui,
-            name,
-            ring,
-            state.pinned,
-            selection,
-            plot_w,
-            capacity,
-        );
-    }
     for m in metrics {
         metric_row(ui, m, history, state.pinned, selection, plot_w, capacity);
     }
