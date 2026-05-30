@@ -26,25 +26,23 @@ pub fn show<R>(
     history: &VecDeque<R>,
     metrics: &[Metric<R>],
 ) {
-    egui::ScrollArea::vertical().show(ui, |ui| {
-        header_row(ui, state);
-        bars_row(ui, state);
-        ui.separator();
+    header_row(ui, state);
+    bars_row(ui, state);
+    ui.separator();
 
-        let frame_view = state.view.lock();
-        flame_chart::<R>(ui, &frame_view, state.system.len(), state.pinned);
-        drop(frame_view);
-        ui.separator();
+    let frame_view = state.view.lock();
+    flame_chart::<R>(ui, &frame_view, state.system.len(), state.pinned);
+    drop(frame_view);
+    ui.separator();
 
-        let plot_w = (ui.available_width() - LABEL_COL_W - STAT_COL_W - 16.0).max(120.0);
-        let capacity = state.config.history_capacity;
-        for m in SYSTEM_METRICS {
-            metric_row(ui, m, &state.system, state.pinned, plot_w, capacity);
-        }
-        for m in metrics {
-            metric_row(ui, m, history, state.pinned, plot_w, capacity);
-        }
-    });
+    let plot_w = (ui.available_width() - LABEL_COL_W - STAT_COL_W - 16.0).max(120.0);
+    let capacity = state.config.history_capacity;
+    for m in SYSTEM_METRICS {
+        metric_row(ui, m, &state.system, state.pinned, plot_w, capacity);
+    }
+    for m in metrics {
+        metric_row(ui, m, history, state.pinned, plot_w, capacity);
+    }
 }
 
 fn header_row(ui: &mut egui::Ui, state: &mut PanelState) {
