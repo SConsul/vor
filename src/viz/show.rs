@@ -3,49 +3,46 @@ use std::collections::VecDeque;
 use crate::viz::bars::bars_row;
 use crate::viz::flame::flame_chart;
 use crate::viz::metric::{LABEL_COL_W, Metric, STAT_COL_W, metric_row};
-use crate::viz::state::{PanelConfig, PanelState};
+use crate::viz::state::PanelState;
+use crate::viz::system::SYSTEM_METRICS;
 
 /// Render the profiler panel.
 ///
 /// Layout:
-/// 1. Header row — pause / resume / reset.
-/// 2. Frame bars driven by `metrics[0]` (green / yellow / red against
-///    `config.bar_*_threshold`). Click any bar to pin & freeze.
+/// 1. Header — pinned / live indicator + resume button.
+/// 2. Frame bars driven by vor's own `frame_ms` system metric
+///    (green / yellow / red against `state.config.bar_*_threshold`).
+///    Click any bar to pin & freeze.
 /// 3. Puffin flame chart for the pinned (or latest) frame.
-/// 4. One line plot per [`Metric`] in `metrics`, with a numeric
-///    readout at the cursor.
+/// 4. System line plots (frame_ms / memory_mb / io_ms / io_MB) —
+///    vor-owned, automatic.
+/// 5. One line plot per caller-defined [`Metric`] in `metrics`.
 ///
-/// Panics if `metrics` is empty — the bar row needs a driving metric.
+/// Caller's `history` ring is expected to advance in lockstep with
+/// [`PanelState::tick`] — push one `R` per `tick`.
 pub fn show<R>(
     ui: &mut egui::Ui,
     state: &mut PanelState,
     history: &VecDeque<R>,
     metrics: &[Metric<R>],
-    config: &PanelConfig,
 ) {
-    assert!(!metrics.is_empty());
-    let bar = metrics[0];
-
     egui::ScrollArea::vertical().show(ui, |ui| {
         header_row(ui, state);
-        bars_row(ui, history, &mut state.pinned, &bar, config);
+        bars_row(ui, state);
         ui.separator();
 
         let frame_view = state.view.lock();
-        flame_chart::<R>(ui, &frame_view, history.len(), state.pinned);
+        flame_chart::<R>(ui, &frame_view, state.system.len(), state.pinned);
         drop(frame_view);
         ui.separator();
 
         let plot_w = (ui.available_width() - LABEL_COL_W - STAT_COL_W - 16.0).max(120.0);
+        let capacity = state.config.history_capacity;
+        for m in SYSTEM_METRICS {
+            metric_row(ui, m, &state.system, state.pinned, plot_w, capacity);
+        }
         for m in metrics {
-            metric_row(
-                ui,
-                m,
-                history,
-                state.pinned,
-                plot_w,
-                config.history_capacity,
-            );
+            metric_row(ui, m, history, state.pinned, plot_w, capacity);
         }
     });
 }

@@ -1,26 +1,58 @@
+use std::collections::VecDeque;
+
 use puffin::GlobalFrameView;
+use web_time::Instant;
+
+use crate::viz::system::{SystemSample, sample};
 
 /// Persistent state for [`show`](super::show).
 ///
-/// `view` registers itself as a global puffin sink on construction
-/// and accumulates `FrameData` until dropped. `pinned` indexes
-/// (latest-`pinned`) frames back; when `Some`, the panel freezes on
-/// that frame so callers can inspect it.
+/// Owns:
+/// - puffin's `GlobalFrameView` (flame-chart frame buffer);
+/// - vor's own [`SystemSample`] ring (frame_ms / memory_mb /
+///   io_ms / io_MB), pushed each [`tick`](Self::tick);
+/// - cursor pin state.
+///
+/// Caller maintains their own `VecDeque<R>` of workload records;
+/// vor's system ring runs in parallel.
 pub struct PanelState {
     pub(super) view: GlobalFrameView,
     pub(super) pinned: Option<usize>,
+    pub(super) system: VecDeque<SystemSample>,
+    pub(super) last_tick: Option<Instant>,
+    pub(super) config: PanelConfig,
 }
 
 impl PanelState {
-    pub fn new() -> Self {
+    pub fn new(config: PanelConfig) -> Self {
         Self {
             view: GlobalFrameView::default(),
             pinned: None,
+            system: VecDeque::with_capacity(config.history_capacity),
+            last_tick: None,
+            config,
         }
     }
 
-    /// Index into `history` (most recent first) the user has frozen
-    /// on, or `None` if following the latest frame.
+    /// Record one displayed frame: mark a puffin frame boundary
+    /// (so its scope ring slices the just-completed frame), sample
+    /// system metrics, and push them to the ring.
+    ///
+    /// Caller should push their `R` workload record exactly once
+    /// per `tick` to keep the workload ring aligned with vor's
+    /// system ring.
+    pub fn tick(&mut self) {
+        puffin::GlobalProfiler::lock().new_frame();
+        sample(
+            &mut self.system,
+            self.config.history_capacity,
+            &mut self.last_tick,
+        );
+    }
+
+    /// Index into the history ring (front-to-back order, latest at
+    /// the back) the user has frozen on, or `None` if following the
+    /// latest frame.
     pub const fn pinned(&self) -> Option<usize> {
         self.pinned
     }
@@ -36,15 +68,15 @@ impl PanelState {
 /// manually. No `Default` impl — bar thresholds are workload-specific
 /// and silently picking ms thresholds for a non-ms workload would
 /// hide bugs.
+#[derive(Clone)]
 pub struct PanelConfig {
-    /// Capacity of the caller's history ring buffer. The bars + line
-    /// plots reserve `history_capacity` slots; missing frames at the
-    /// left edge render as empty.
+    /// Capacity of both the system ring (owned by `PanelState`) and
+    /// the bars' slot grid. Caller's workload ring should match.
     pub history_capacity: usize,
-    /// Value below which the bars render green.
+    /// `frame_ms` value below which the bars render green.
     pub bar_good_threshold: f64,
-    /// Value above which the bars render red. Between good and warn
-    /// renders yellow.
+    /// `frame_ms` value above which the bars render red. Between
+    /// good and warn renders yellow.
     pub bar_warn_threshold: f64,
 }
 
