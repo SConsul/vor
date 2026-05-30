@@ -36,7 +36,6 @@ pub use crate::calibrate::{calibrate, empty_span_ns};
 #[cfg(feature = "mac")]
 pub use crate::chrome::ChromeTraceSink;
 pub use crate::frame::FrameStats;
-pub use crate::gpu::start_gpu_collector;
 pub use crate::io_acc::{IoTick, drain as drain_io, record as record_io};
 pub use crate::mem::current_memory_bytes;
 pub use crate::sink::{Guard, Sink};

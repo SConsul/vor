@@ -55,6 +55,7 @@ impl FlameView {
 
 impl PanelState {
     pub fn new(config: PanelConfig) -> Self {
+        crate::gpu::ensure_collector();
         Self {
             view: GlobalFrameView::default(),
             pinned: None,

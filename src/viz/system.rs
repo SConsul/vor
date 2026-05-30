@@ -20,7 +20,7 @@ pub struct SystemSample {
     /// Bytes transferred between this `tick` and the previous one.
     pub io_bytes: u64,
     /// GPU utilization, 0–100. Latest reading from the GPU poller
-    /// started by [`start_gpu_collector`](crate::start_gpu_collector).
+    /// the panel starts on construction.
     pub gpu_util: f32,
     /// SM / shader-core utilization, 0–100.
     pub gpu_sm: f32,

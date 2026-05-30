@@ -1,9 +1,10 @@
 //! GPU-system metrics rendered as system rows in the panel.
 //!
-//! [`start_gpu_collector`] spawns a background thread that polls the
+//! [`ensure_collector`] spawns a background thread that polls the
 //! platform GPU backend and stores the latest reading in atomics;
 //! [`PanelState::tick`](crate::viz::PanelState::tick) snapshots them
-//! into each frame's [`SystemSample`](crate::viz::SystemSample).
+//! into each frame's [`SystemSample`](crate::viz::SystemSample). The
+//! panel starts the collector itself, so callers wire up nothing.
 //!
 //! Backends are feature-gated:
 //! - `mac`: IOKit `IOAccelerator` (util / SM) + the private IOReport
@@ -12,25 +13,23 @@
 //! - `web` / no platform feature: no API available; the rows stay
 //!   zero.
 
-#[cfg(any(feature = "mac", feature = "viz"))]
+#[cfg(feature = "viz")]
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
-#[cfg(feature = "mac")]
+#[cfg(all(feature = "mac", feature = "viz"))]
 mod mac;
 
-// Written by the `mac` poller, read by the `viz` panel; absent when
-// neither feature pulls in a producer or consumer.
-#[cfg(any(feature = "mac", feature = "viz"))]
+#[cfg(feature = "viz")]
 static GPU_UTIL_BITS: AtomicU32 = AtomicU32::new(0);
-#[cfg(any(feature = "mac", feature = "viz"))]
+#[cfg(feature = "viz")]
 static GPU_SM_BITS: AtomicU32 = AtomicU32::new(0);
-#[cfg(any(feature = "mac", feature = "viz"))]
+#[cfg(feature = "viz")]
 static PCIE_BPS: AtomicU64 = AtomicU64::new(0);
-#[cfg(any(feature = "mac", feature = "viz"))]
+#[cfg(feature = "viz")]
 static GPU_POWER_BITS: AtomicU32 = AtomicU32::new(0);
 
 /// One poll of the platform GPU backend.
-#[cfg(feature = "mac")]
+#[cfg(all(feature = "mac", feature = "viz"))]
 #[derive(Clone, Copy)]
 struct GpuReading {
     util: f32,
@@ -39,39 +38,39 @@ struct GpuReading {
     power_w: f32,
 }
 
-/// Spawn the background GPU poller.
+/// Ensure the background GPU poller is running.
 ///
-/// Idempotent: the thread is started at most once per process. On
-/// platforms without a backend this is a no-op and every GPU row
-/// stays zero.
-#[cfg(feature = "mac")]
-pub fn start_gpu_collector() {
-    use std::sync::atomic::AtomicBool;
+/// Idempotent and cheap to re-call: the thread is spawned at most
+/// once per process. Called from [`PanelState::new`] so collection
+/// begins with the panel.
+#[cfg(all(feature = "mac", feature = "viz"))]
+pub(crate) fn ensure_collector() {
+    use std::sync::Once;
     use std::time::Duration;
 
-    static STARTED: AtomicBool = AtomicBool::new(false);
-    if STARTED.swap(true, Ordering::SeqCst) {
-        return;
-    }
-    // Power is ΔEnergy / Δt, so the interval defines the averaging
-    // window. ~4 Hz tracks load without busy-polling IOReport.
-    const POLL: Duration = Duration::from_millis(250);
-    std::thread::Builder::new()
-        .name("vor-gpu".into())
-        .spawn(|| {
-            let mut sampler = mac::Sampler::new();
-            loop {
-                std::thread::sleep(POLL);
-                store(sampler.poll());
-            }
-        })
-        .unwrap();
+    static START: Once = Once::new();
+    START.call_once(|| {
+        // Power is ΔEnergy / Δt, so the interval defines the
+        // averaging window. ~4 Hz tracks load without busy-polling
+        // IOReport.
+        const POLL: Duration = Duration::from_millis(250);
+        std::thread::Builder::new()
+            .name("vor-gpu".into())
+            .spawn(|| {
+                let mut sampler = mac::Sampler::new();
+                loop {
+                    std::thread::sleep(POLL);
+                    store(sampler.poll());
+                }
+            })
+            .unwrap();
+    });
 }
 
-#[cfg(not(feature = "mac"))]
-pub fn start_gpu_collector() {}
+#[cfg(all(feature = "viz", not(feature = "mac")))]
+pub(crate) const fn ensure_collector() {}
 
-#[cfg(feature = "mac")]
+#[cfg(all(feature = "mac", feature = "viz"))]
 fn store(reading: GpuReading) {
     let GpuReading {
         util,
@@ -102,7 +101,7 @@ pub(crate) fn read_gpu_power_w() -> f32 {
     f32::from_bits(GPU_POWER_BITS.load(Ordering::Relaxed))
 }
 
-#[cfg(all(test, feature = "mac"))]
+#[cfg(all(test, feature = "mac", feature = "viz"))]
 mod tests {
     /// Exercises the IOKit + IOReport FFI end-to-end on real
     /// hardware: utilization in range, power a finite non-negative
