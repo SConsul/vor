@@ -11,6 +11,7 @@ rust-version = "1.95"
 version = "0.1.0"
 
 [workspace.dependencies]
+egui = "0.34"
 hdrhistogram = "7"
 js-sys = "0.3"
 memory-stats = "1"
@@ -49,12 +50,14 @@ workspace = true
 [features]
 default = []
 mac = ["dep:memory-stats", "dep:tracing-chrome", "dep:tracing-subscriber"]
+viz = ["dep:egui"]
 web = ["dep:js-sys", "dep:tracing-wasm", "dep:web-sys"]
 
 [dev-dependencies]
 puffin.workspace = true
 
 [dependencies]
+egui = { workspace = true, optional = true }
 hdrhistogram.workspace = true
 js-sys = { workspace = true, optional = true }
 memory-stats = { workspace = true, optional = true }

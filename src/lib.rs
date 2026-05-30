@@ -19,6 +19,8 @@ mod io_acc;
 mod macros;
 mod mem;
 mod sink;
+#[cfg(feature = "viz")]
+pub mod viz;
 
 pub use vor_macros::profile;
 
