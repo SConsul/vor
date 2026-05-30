@@ -25,6 +25,10 @@ pub struct PanelState {
     /// Visible time slice of the pinned/latest frame in the flame
     /// chart, normalized to `[0.0, 1.0]`. `FULL` = whole frame.
     pub(super) flame_view: FlameView,
+    /// `(lo, hi)` inclusive system-ring indices selected by a drag
+    /// on the bars row. `Some(_)` keeps the panel paused so the
+    /// indices don't shift under the user.
+    pub(super) selection: Option<(usize, usize)>,
 }
 
 /// Visible time slice of the flame chart.
@@ -58,6 +62,7 @@ impl PanelState {
             last_tick: None,
             config,
             flame_view: FlameView::FULL,
+            selection: None,
         }
     }
 
@@ -98,6 +103,11 @@ impl PanelState {
 
     pub const fn unpin(&mut self) {
         self.pinned = None;
+        self.selection = None;
+    }
+
+    pub const fn selection(&self) -> Option<(usize, usize)> {
+        self.selection
     }
 
     /// Toggle between "live" (`unpin`) and "paused on latest"

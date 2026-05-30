@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 
-use egui::{Color32, Pos2, Sense, Shape, Stroke, Vec2, pos2};
+use egui::{Color32, Pos2, Rect, Sense, Shape, Stroke, Vec2, pos2};
 
 use crate::viz::color::hash_color;
 
@@ -50,6 +50,7 @@ pub(super) fn metric_row<R>(
     m: &Metric<R>,
     history: &VecDeque<R>,
     pinned: Option<usize>,
+    selection: Option<(usize, usize)>,
     plot_w: f32,
     history_capacity: usize,
 ) {
@@ -81,6 +82,17 @@ pub(super) fn metric_row<R>(
                 pos2(x, y)
             })
             .collect();
+
+        if let Some((lo, hi)) = selection {
+            let xa = base_x + lo as f32 * slot_w;
+            let xb = base_x + (hi + 1) as f32 * slot_w;
+            painter.rect_filled(
+                Rect::from_min_max(pos2(xa, rect.top()), pos2(xb, rect.bottom())),
+                0.0,
+                Color32::from_rgba_unmultiplied(120, 180, 240, 50),
+            );
+        }
+
         painter.add(Shape::line(pts, Stroke::new(1.4, hash_color(m.name))));
 
         if let Some(idx) = pinned
@@ -93,15 +105,37 @@ pub(super) fn metric_row<R>(
             );
         }
 
-        let cursor_val = match pinned.and_then(|i| samples.get(i)) {
-            Some(v) => *v,
-            None => *samples.last().unwrap(),
-        };
-        let label = if m.integer {
-            format!("{}  {}", cursor_val as u64, m.unit)
-        } else {
-            format!("{:.2}  {}", cursor_val, m.unit)
-        };
+        let label = stat_label(m, &samples, pinned, selection);
         ui.add_sized(Vec2::new(STAT_COL_W, ROW_H), egui::Label::new(label));
     });
+}
+
+fn stat_label<R>(
+    m: &Metric<R>,
+    samples: &[f64],
+    pinned: Option<usize>,
+    selection: Option<(usize, usize)>,
+) -> String {
+    // Selection wins over pin: show the range's mean ± max so the
+    // user gets a summary statistic while the cursor pinpoints the
+    // slowest frame for the flame chart.
+    if let Some((lo, hi)) = selection {
+        let n = (hi - lo + 1).max(1);
+        let mean: f64 = samples[lo..=hi].iter().sum::<f64>() / n as f64;
+        let peak: f64 = samples[lo..=hi].iter().copied().fold(f64::MIN, f64::max);
+        return if m.integer {
+            format!("μ {}  · max {}  {}", mean as u64, peak as u64, m.unit)
+        } else {
+            format!("μ {mean:.2}  · max {peak:.2}  {}", m.unit)
+        };
+    }
+    let v = match pinned.and_then(|i| samples.get(i)) {
+        Some(v) => *v,
+        None => *samples.last().unwrap(),
+    };
+    if m.integer {
+        format!("{}  {}", v as u64, m.unit)
+    } else {
+        format!("{v:.2}  {}", m.unit)
+    }
 }

@@ -43,11 +43,20 @@ pub fn show<R>(
 
     let plot_w = (ui.available_width() - LABEL_COL_W - STAT_COL_W - 16.0).max(120.0);
     let capacity = state.config.history_capacity;
+    let selection = state.selection;
     for m in SYSTEM_METRICS {
-        metric_row(ui, m, &state.system, state.pinned, plot_w, capacity);
+        metric_row(
+            ui,
+            m,
+            &state.system,
+            state.pinned,
+            selection,
+            plot_w,
+            capacity,
+        );
     }
     for m in metrics {
-        metric_row(ui, m, history, state.pinned, plot_w, capacity);
+        metric_row(ui, m, history, state.pinned, selection, plot_w, capacity);
     }
 }
 
