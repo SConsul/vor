@@ -52,13 +52,36 @@ impl PanelState {
 
     /// Index into the history ring (front-to-back order, latest at
     /// the back) the user has frozen on, or `None` if following the
-    /// latest frame.
+    /// latest frame. `Some(_)` means paused.
     pub const fn pinned(&self) -> Option<usize> {
         self.pinned
     }
 
+    pub const fn is_paused(&self) -> bool {
+        self.pinned.is_some()
+    }
+
+    /// Freeze on the latest system sample. No-op if the ring is
+    /// empty.
+    pub fn pin_latest(&mut self) {
+        if !self.system.is_empty() {
+            self.pinned = Some(self.system.len() - 1);
+        }
+    }
+
     pub const fn unpin(&mut self) {
         self.pinned = None;
+    }
+
+    /// Toggle between "live" (`unpin`) and "paused on latest"
+    /// (`pin_latest`). Bind to a hotkey to give callers a quick
+    /// pause/resume.
+    pub fn toggle_pause(&mut self) {
+        if self.pinned.is_some() {
+            self.unpin();
+        } else {
+            self.pin_latest();
+        }
     }
 }
 

@@ -47,12 +47,15 @@ pub fn show<R>(
 
 fn header_row(ui: &mut egui::Ui, state: &mut PanelState) {
     ui.horizontal(|ui| {
-        if state.pinned.is_some() && ui.small_button("▶ resume").clicked() {
-            state.pinned = None;
+        let paused = state.is_paused();
+        let label = if paused { "▶ resume" } else { "⏸ pause" };
+        if ui.small_button(label).clicked() {
+            state.toggle_pause();
         }
-        ui.label(match state.pinned {
-            Some(_) => "paused · click any bar to pin a different frame",
-            None => "live",
+        ui.label(if paused {
+            "paused · click any bar to inspect a different frame"
+        } else {
+            "live"
         });
     });
 }
