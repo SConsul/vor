@@ -11,9 +11,12 @@ rust-version = "1.95"
 version = "0.1.0"
 
 [workspace.dependencies]
+core-foundation = "0.10"
 egui = "0.34"
 hdrhistogram = "7"
+io-kit-sys = "0.5"
 js-sys = "0.3"
+libc = "0.2"
 memory-stats = "1"
 proc-macro2 = "1"
 puffin = "0.20"
@@ -49,7 +52,14 @@ workspace = true
 
 [features]
 default = []
-mac = ["dep:memory-stats", "dep:tracing-chrome", "dep:tracing-subscriber"]
+mac = [
+    "dep:core-foundation",
+    "dep:io-kit-sys",
+    "dep:libc",
+    "dep:memory-stats",
+    "dep:tracing-chrome",
+    "dep:tracing-subscriber",
+]
 viz = ["dep:egui"]
 web = ["dep:js-sys", "dep:tracing-wasm", "dep:web-sys", "puffin/web"]
 
@@ -57,9 +67,12 @@ web = ["dep:js-sys", "dep:tracing-wasm", "dep:web-sys", "puffin/web"]
 puffin.workspace = true
 
 [dependencies]
+core-foundation = { workspace = true, optional = true }
 egui = { workspace = true, optional = true }
 hdrhistogram.workspace = true
+io-kit-sys = { workspace = true, optional = true }
 js-sys = { workspace = true, optional = true }
+libc = { workspace = true, optional = true }
 memory-stats = { workspace = true, optional = true }
 puffin.workspace = true
 tracing.workspace = true

@@ -12,32 +12,108 @@
 //! - `web` / no platform feature: no API available; the rows stay
 //!   zero.
 
+#[cfg(any(feature = "mac", feature = "viz"))]
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
+#[cfg(feature = "mac")]
+mod mac;
+
+// Written by the `mac` poller, read by the `viz` panel; absent when
+// neither feature pulls in a producer or consumer.
+#[cfg(any(feature = "mac", feature = "viz"))]
 static GPU_UTIL_BITS: AtomicU32 = AtomicU32::new(0);
+#[cfg(any(feature = "mac", feature = "viz"))]
 static GPU_SM_BITS: AtomicU32 = AtomicU32::new(0);
+#[cfg(any(feature = "mac", feature = "viz"))]
 static PCIE_BPS: AtomicU64 = AtomicU64::new(0);
+#[cfg(any(feature = "mac", feature = "viz"))]
 static GPU_POWER_BITS: AtomicU32 = AtomicU32::new(0);
+
+/// One poll of the platform GPU backend.
+#[cfg(feature = "mac")]
+#[derive(Clone, Copy)]
+struct GpuReading {
+    util: f32,
+    sm: f32,
+    pcie_bps: u64,
+    power_w: f32,
+}
 
 /// Spawn the background GPU poller.
 ///
 /// Idempotent: the thread is started at most once per process. On
 /// platforms without a backend this is a no-op and every GPU row
 /// stays zero.
-///
-// No backend is wired yet, so every platform is a no-op until one
-// lands. The signature is stable so callers can adopt it now.
+#[cfg(feature = "mac")]
+pub fn start_gpu_collector() {
+    use std::sync::atomic::AtomicBool;
+    use std::time::Duration;
+
+    static STARTED: AtomicBool = AtomicBool::new(false);
+    if STARTED.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    // Power is ΔEnergy / Δt, so the interval defines the averaging
+    // window. ~4 Hz tracks load without busy-polling IOReport.
+    const POLL: Duration = Duration::from_millis(250);
+    std::thread::Builder::new()
+        .name("vor-gpu".into())
+        .spawn(|| {
+            let mut sampler = mac::Sampler::new();
+            loop {
+                std::thread::sleep(POLL);
+                store(sampler.poll());
+            }
+        })
+        .unwrap();
+}
+
+#[cfg(not(feature = "mac"))]
 pub fn start_gpu_collector() {}
 
+#[cfg(feature = "mac")]
+fn store(reading: GpuReading) {
+    let GpuReading {
+        util,
+        sm,
+        pcie_bps,
+        power_w,
+    } = reading;
+    GPU_UTIL_BITS.store(util.to_bits(), Ordering::Relaxed);
+    GPU_SM_BITS.store(sm.to_bits(), Ordering::Relaxed);
+    PCIE_BPS.store(pcie_bps, Ordering::Relaxed);
+    GPU_POWER_BITS.store(power_w.to_bits(), Ordering::Relaxed);
+}
+
+#[cfg(feature = "viz")]
 pub(crate) fn read_gpu_util() -> f32 {
     f32::from_bits(GPU_UTIL_BITS.load(Ordering::Relaxed))
 }
+#[cfg(feature = "viz")]
 pub(crate) fn read_gpu_sm() -> f32 {
     f32::from_bits(GPU_SM_BITS.load(Ordering::Relaxed))
 }
+#[cfg(feature = "viz")]
 pub(crate) fn read_pcie_bps() -> u64 {
     PCIE_BPS.load(Ordering::Relaxed)
 }
+#[cfg(feature = "viz")]
 pub(crate) fn read_gpu_power_w() -> f32 {
     f32::from_bits(GPU_POWER_BITS.load(Ordering::Relaxed))
+}
+
+#[cfg(all(test, feature = "mac"))]
+mod tests {
+    /// Exercises the IOKit + IOReport FFI end-to-end on real
+    /// hardware: utilization in range, power a finite non-negative
+    /// rate. Catches signature / unit drift a compile check misses.
+    #[test]
+    fn poll_yields_sane_readings() {
+        let mut sampler = super::mac::Sampler::new();
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        let r = sampler.poll();
+        assert!((0.0..=100.0).contains(&r.util));
+        assert!((0.0..=100.0).contains(&r.sm));
+        assert!(r.power_w.is_finite() && r.power_w >= 0.0);
+    }
 }
