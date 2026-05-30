@@ -51,7 +51,7 @@ workspace = true
 default = []
 mac = ["dep:memory-stats", "dep:tracing-chrome", "dep:tracing-subscriber"]
 viz = ["dep:egui"]
-web = ["dep:js-sys", "dep:tracing-wasm", "dep:web-sys"]
+web = ["dep:js-sys", "dep:tracing-wasm", "dep:web-sys", "puffin/web"]
 
 [dev-dependencies]
 puffin.workspace = true

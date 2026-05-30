@@ -15,7 +15,7 @@ mod calibrate;
 #[cfg(feature = "mac")]
 mod chrome;
 mod frame;
-mod gpu_sensors;
+mod gpu;
 mod io_acc;
 mod macros;
 mod mem;
@@ -36,7 +36,7 @@ pub use crate::calibrate::{calibrate, empty_span_ns};
 #[cfg(feature = "mac")]
 pub use crate::chrome::ChromeTraceSink;
 pub use crate::frame::FrameStats;
-pub use crate::gpu_sensors::{record_gpu_power_w, record_gpu_sm, record_gpu_util, record_pcie_bps};
+pub use crate::gpu::start_gpu_collector;
 pub use crate::io_acc::{IoTick, drain as drain_io, record as record_io};
 pub use crate::mem::current_memory_bytes;
 pub use crate::sink::{Guard, Sink};

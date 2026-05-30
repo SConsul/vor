@@ -19,17 +19,14 @@ pub struct SystemSample {
     pub io_ns: u64,
     /// Bytes transferred between this `tick` and the previous one.
     pub io_bytes: u64,
-    /// GPU utilization, 0–100. Last value reported via
-    /// [`record_gpu_util`](crate::record_gpu_util).
+    /// GPU utilization, 0–100. Latest reading from the GPU poller
+    /// started by [`start_gpu_collector`](crate::start_gpu_collector).
     pub gpu_util: f32,
-    /// SM / shader-core utilization, 0–100. Last value reported via
-    /// [`record_gpu_sm`](crate::record_gpu_sm).
+    /// SM / shader-core utilization, 0–100.
     pub gpu_sm: f32,
-    /// PCIe throughput in bytes per second. Last value reported via
-    /// [`record_pcie_bps`](crate::record_pcie_bps).
+    /// PCIe throughput in bytes per second.
     pub pcie_bps: u64,
-    /// Instantaneous GPU power draw in watts. Last value reported
-    /// via [`record_gpu_power_w`](crate::record_gpu_power_w).
+    /// Instantaneous GPU power draw in watts.
     pub gpu_power_w: f32,
 }
 
@@ -93,9 +90,9 @@ pub(super) fn sample(
         memory_mb,
         io_ns: io.elapsed_ns,
         io_bytes: io.bytes,
-        gpu_util: crate::gpu_sensors::read_gpu_util(),
-        gpu_sm: crate::gpu_sensors::read_gpu_sm(),
-        pcie_bps: crate::gpu_sensors::read_pcie_bps(),
-        gpu_power_w: crate::gpu_sensors::read_gpu_power_w(),
+        gpu_util: crate::gpu::read_gpu_util(),
+        gpu_sm: crate::gpu::read_gpu_sm(),
+        pcie_bps: crate::gpu::read_pcie_bps(),
+        gpu_power_w: crate::gpu::read_gpu_power_w(),
     });
 }
