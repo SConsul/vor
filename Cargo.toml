@@ -1,0 +1,68 @@
+[workspace]
+members = ["vor-macros"]
+resolver = "3"
+
+[workspace.package]
+authors = ["Sarthak <sarthakconsul@gmail.com>"]
+edition = "2024"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/SConsul/vor"
+rust-version = "1.95"
+version = "0.1.0"
+
+[workspace.dependencies]
+hdrhistogram = "7"
+js-sys = "0.3"
+memory-stats = "1"
+proc-macro2 = "1"
+puffin = "0.20"
+quote = "1"
+syn = { version = "2", features = ["full"] }
+tracing = "0.1"
+tracing-chrome = "0.7"
+tracing-subscriber = "0.3"
+tracing-wasm = "0.2"
+vor-macros = { path = "vor-macros", version = "0.1.0" }
+web-sys = "0.3"
+web-time = "1"
+
+[workspace.lints.clippy]
+missing_const_for_fn = "warn"
+new_without_default = "allow"
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+
+[package]
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+name = "vor"
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = []
+mac = ["dep:memory-stats", "dep:tracing-chrome", "dep:tracing-subscriber"]
+web = ["dep:js-sys", "dep:tracing-wasm", "dep:web-sys"]
+
+[dev-dependencies]
+puffin.workspace = true
+
+[dependencies]
+hdrhistogram.workspace = true
+js-sys = { workspace = true, optional = true }
+memory-stats = { workspace = true, optional = true }
+puffin.workspace = true
+tracing.workspace = true
+tracing-chrome = { workspace = true, optional = true }
+tracing-subscriber = { workspace = true, optional = true }
+tracing-wasm = { workspace = true, optional = true }
+vor-macros.workspace = true
+web-sys = { workspace = true, optional = true, features = ["Performance", "Window"] }
+web-time.workspace = true
