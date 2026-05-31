@@ -35,10 +35,9 @@ pub struct PanelState {
     /// (`tick` + panel render), in ns. The frame budget the profiler
     /// itself spends; rendered as the corner load chip.
     pub(super) profiler_load_ns: f64,
-    /// Whether the corner profiler-load chip shows its readout.
+    /// Whether the frame_ms row annotates the profiler's own
+    /// per-frame contribution next to its stat.
     pub(super) show_profiler_load: bool,
-    /// Whether the vor-owned system metric rows are rendered.
-    pub(super) show_system_metrics: bool,
 }
 
 /// Visible time slice of the flame chart.
@@ -77,7 +76,6 @@ impl PanelState {
             last_tick_ns: 0,
             profiler_load_ns: 0.0,
             show_profiler_load: false,
-            show_system_metrics: true,
         }
     }
 
@@ -111,16 +109,10 @@ impl PanelState {
         };
     }
 
-    /// Toggle the corner readout of vor's own per-frame cost.
-    /// Mirror of the in-panel chip for callers that prefer a hotkey.
+    /// Toggle the frame_ms row's annotation of vor's own
+    /// per-frame cost. Mirror of the in-panel chip for hotkeys.
     pub const fn toggle_profiler_load(&mut self) {
         self.show_profiler_load = !self.show_profiler_load;
-    }
-
-    /// Toggle the vor-owned system metric rows (frame_ms /
-    /// memory / io / gpu). Mirror of the in-panel chip.
-    pub const fn toggle_system_metrics(&mut self) {
-        self.show_system_metrics = !self.show_system_metrics;
     }
 
     /// Index into the history ring (front-to-back order, latest at

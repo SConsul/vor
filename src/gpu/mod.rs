@@ -13,19 +13,19 @@
 //! - `web` / no platform feature: no API available; the rows stay
 //!   zero.
 
-#[cfg(feature = "viz")]
+#[cfg(all(feature = "mac", feature = "viz"))]
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
 #[cfg(all(feature = "mac", feature = "viz"))]
 mod mac;
 
-#[cfg(feature = "viz")]
+#[cfg(all(feature = "mac", feature = "viz"))]
 static GPU_UTIL_BITS: AtomicU32 = AtomicU32::new(0);
-#[cfg(feature = "viz")]
+#[cfg(all(feature = "mac", feature = "viz"))]
 static GPU_SM_BITS: AtomicU32 = AtomicU32::new(0);
-#[cfg(feature = "viz")]
+#[cfg(all(feature = "mac", feature = "viz"))]
 static PCIE_BPS: AtomicU64 = AtomicU64::new(0);
-#[cfg(feature = "viz")]
+#[cfg(all(feature = "mac", feature = "viz"))]
 static GPU_POWER_BITS: AtomicU32 = AtomicU32::new(0);
 
 /// One poll of the platform GPU backend.
@@ -84,19 +84,19 @@ fn store(reading: GpuReading) {
     GPU_POWER_BITS.store(power_w.to_bits(), Ordering::Relaxed);
 }
 
-#[cfg(feature = "viz")]
+#[cfg(all(feature = "mac", feature = "viz"))]
 pub(crate) fn read_gpu_util() -> f32 {
     f32::from_bits(GPU_UTIL_BITS.load(Ordering::Relaxed))
 }
-#[cfg(feature = "viz")]
+#[cfg(all(feature = "mac", feature = "viz"))]
 pub(crate) fn read_gpu_sm() -> f32 {
     f32::from_bits(GPU_SM_BITS.load(Ordering::Relaxed))
 }
-#[cfg(feature = "viz")]
+#[cfg(all(feature = "mac", feature = "viz"))]
 pub(crate) fn read_pcie_bps() -> u64 {
     PCIE_BPS.load(Ordering::Relaxed)
 }
-#[cfg(feature = "viz")]
+#[cfg(all(feature = "mac", feature = "viz"))]
 pub(crate) fn read_gpu_power_w() -> f32 {
     f32::from_bits(GPU_POWER_BITS.load(Ordering::Relaxed))
 }

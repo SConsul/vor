@@ -46,15 +46,30 @@ pub(super) const ROW_H: f32 = 32.0;
 pub(super) const LABEL_COL_W: f32 = 96.0;
 pub(super) const STAT_COL_W: f32 = 96.0;
 
+/// Per-render context shared by every row in one [`show`] pass.
+///
+/// [`show`]: super::show::show
+#[derive(Clone, Copy)]
+pub(super) struct RowView {
+    pub pinned: Option<usize>,
+    pub selection: Option<(usize, usize)>,
+    pub plot_w: f32,
+    pub history_capacity: usize,
+}
+
 pub(super) fn metric_row<R>(
     ui: &mut egui::Ui,
     m: &Metric<R>,
     history: &VecDeque<R>,
-    pinned: Option<usize>,
-    selection: Option<(usize, usize)>,
-    plot_w: f32,
-    history_capacity: usize,
+    view: RowView,
+    contribution: Option<f64>,
 ) {
+    let RowView {
+        pinned,
+        selection,
+        plot_w,
+        history_capacity,
+    } = view;
     ui.horizontal(|ui| {
         ui.add_sized(Vec2::new(LABEL_COL_W, ROW_H), egui::Label::new(m.name));
         let (rect, _) = ui.allocate_exact_size(Vec2::new(plot_w, ROW_H), Sense::hover());
@@ -74,7 +89,10 @@ pub(super) fn metric_row<R>(
         draw_line_plot(&painter, rect, &samples, &layout, hash_color(m.name));
         draw_cursor(&painter, rect, &layout, pinned);
 
-        let label = stat_label(m, &samples, pinned, selection);
+        let mut label = stat_label(m, &samples, pinned, selection);
+        if let Some(c) = contribution {
+            label.push_str(&format!("  (+{c:.2})"));
+        }
         ui.add_sized(Vec2::new(STAT_COL_W, ROW_H), egui::Label::new(label));
     });
 }
