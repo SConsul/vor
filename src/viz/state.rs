@@ -29,6 +29,14 @@ pub struct PanelState {
     /// shift+drag on the bars row. `Some(_)` keeps the panel paused
     /// so the indices don't shift under the user.
     pub(super) selection: Option<(usize, usize)>,
+    /// Wall time of the most recent [`tick`](Self::tick) body.
+    pub(super) last_tick_ns: u64,
+    /// EMA of vor's own main-thread cost per frame
+    /// (`tick` + panel render), in ns. The frame budget the profiler
+    /// itself spends; rendered as the corner load chip.
+    pub(super) profiler_load_ns: f64,
+    /// Whether the corner profiler-load chip shows its readout.
+    pub(super) show_profiler_load: bool,
 }
 
 /// Visible time slice of the flame chart.
@@ -64,6 +72,9 @@ impl PanelState {
             config,
             flame_view: FlameView::FULL,
             selection: None,
+            last_tick_ns: 0,
+            profiler_load_ns: 0.0,
+            show_profiler_load: false,
         }
     }
 
@@ -75,12 +86,32 @@ impl PanelState {
     /// per `tick` to keep the workload ring aligned with vor's
     /// system ring.
     pub fn tick(&mut self) {
+        let started = Instant::now();
         puffin::GlobalProfiler::lock().new_frame();
         sample(
             &mut self.system,
             self.config.history_capacity,
             &mut self.last_tick,
         );
+        self.last_tick_ns = started.elapsed().as_nanos() as u64;
+    }
+
+    /// Fold this frame's panel-render cost into the profiler-load
+    /// EMA. `tick` is already timed; together they are vor's
+    /// own per-frame main-thread budget.
+    pub(super) fn record_render_ns(&mut self, render_ns: u64) {
+        let load = (self.last_tick_ns + render_ns) as f64;
+        self.profiler_load_ns = if self.profiler_load_ns == 0.0 {
+            load
+        } else {
+            0.9 * self.profiler_load_ns + 0.1 * load
+        };
+    }
+
+    /// Toggle the corner readout of vor's own per-frame cost.
+    /// Mirror of the in-panel chip for callers that prefer a hotkey.
+    pub const fn toggle_profiler_load(&mut self) {
+        self.show_profiler_load = !self.show_profiler_load;
     }
 
     /// Index into the history ring (front-to-back order, latest at
