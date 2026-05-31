@@ -17,8 +17,8 @@ use crate::viz::system::SYSTEM_METRICS;
 ///    (green / yellow / red against `state.config.bar_*_threshold`).
 ///    Click any bar to pin & freeze.
 /// 3. Puffin flame chart for the pinned (or latest) frame.
-/// 4. System line plots (frame_ms / memory_mb / io_ms / io_MB) —
-///    vor-owned, automatic.
+/// 4. System line plots (frame_ms / memory_mb / io_ms / io_MB /
+///    gpu_*) — vor-owned, automatic, hidden via the header chip.
 /// 5. One line plot per caller-defined [`Metric`] in `metrics`.
 ///
 /// Caller's `history` ring is expected to advance in lockstep with
@@ -48,16 +48,18 @@ pub fn show<R>(
     let plot_w = (ui.available_width() - LABEL_COL_W - STAT_COL_W - 16.0).max(120.0);
     let capacity = state.config.history_capacity;
     let selection = state.selection;
-    for m in SYSTEM_METRICS {
-        metric_row(
-            ui,
-            m,
-            &state.system,
-            state.pinned,
-            selection,
-            plot_w,
-            capacity,
-        );
+    if state.show_system_metrics {
+        for m in SYSTEM_METRICS {
+            metric_row(
+                ui,
+                m,
+                &state.system,
+                state.pinned,
+                selection,
+                plot_w,
+                capacity,
+            );
+        }
     }
     for m in metrics {
         metric_row(ui, m, history, state.pinned, selection, plot_w, capacity);
@@ -79,6 +81,13 @@ fn header_row(ui: &mut egui::Ui, state: &mut PanelState) {
             "live"
         });
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if ui
+                .selectable_label(state.show_system_metrics, "📊 metrics")
+                .on_hover_text("vor's own system rows (frame / memory / io / gpu)")
+                .clicked()
+            {
+                state.toggle_system_metrics();
+            }
             profiler_load_chip(ui, state);
         });
     });

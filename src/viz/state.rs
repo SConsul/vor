@@ -37,6 +37,8 @@ pub struct PanelState {
     pub(super) profiler_load_ns: f64,
     /// Whether the corner profiler-load chip shows its readout.
     pub(super) show_profiler_load: bool,
+    /// Whether the vor-owned system metric rows are rendered.
+    pub(super) show_system_metrics: bool,
 }
 
 /// Visible time slice of the flame chart.
@@ -75,6 +77,7 @@ impl PanelState {
             last_tick_ns: 0,
             profiler_load_ns: 0.0,
             show_profiler_load: false,
+            show_system_metrics: true,
         }
     }
 
@@ -112,6 +115,12 @@ impl PanelState {
     /// Mirror of the in-panel chip for callers that prefer a hotkey.
     pub const fn toggle_profiler_load(&mut self) {
         self.show_profiler_load = !self.show_profiler_load;
+    }
+
+    /// Toggle the vor-owned system metric rows (frame_ms /
+    /// memory / io / gpu). Mirror of the in-panel chip.
+    pub const fn toggle_system_metrics(&mut self) {
+        self.show_system_metrics = !self.show_system_metrics;
     }
 
     /// Index into the history ring (front-to-back order, latest at
