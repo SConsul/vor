@@ -43,6 +43,7 @@ lto = "thin"
 [package]
 authors.workspace = true
 edition.workspace = true
+exclude = ["/examples/web"]
 license.workspace = true
 name = "vor"
 repository.workspace = true
@@ -71,7 +72,19 @@ viz = ["dep:egui"]
 web = ["dep:js-sys", "dep:tracing-wasm", "dep:web-sys", "puffin/web"]
 
 [dev-dependencies]
+# glow (OpenGL) backend: the wgpu/Metal default renders but the window
+# fails to present on macOS; glow opens reliably (matches matic/atrium).
+eframe = { version = "0.34", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
+env_logger = "0.11"
 puffin.workspace = true
+
+[[example]]
+name = "custom_metrics"
+required-features = ["viz"]
+
+[[example]]
+name = "live_panel"
+required-features = ["viz"]
 
 [dependencies]
 core-foundation = { workspace = true, optional = true }
