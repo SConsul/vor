@@ -1,7 +1,8 @@
 //! Minimal example: caller defines only workload metrics; vor
 //! owns frame_ms / memory_mb / io_ms / io_MB through `PanelState`.
 //!
-//! Build with: `cargo run --features viz --example custom_metrics`
+//! Build with: `cargo run --features viz --example custom_metrics`.
+//! Add `--features cuda` to also emit NVTX ranges for Nsight Systems.
 
 use std::collections::VecDeque;
 

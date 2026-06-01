@@ -73,11 +73,13 @@ pub fn skip(_attr: TokenStream, item: TokenStream) -> TokenStream {
     item
 }
 
-/// The puffin + tracing scope openers shared by every macro.
+/// The puffin + tracing (+ NVTX under `cuda`) scope openers shared
+/// by every macro.
 fn scope_prelude(name: &str) -> proc_macro2::TokenStream {
     quote! {
         ::vor::__priv_puffin::profile_scope!(#name);
         let __vor_span = ::vor::__priv_tracing::trace_span!(#name).entered();
+        let __vor_nvtx = ::vor::__nvtx_range(#name);
     }
 }
 

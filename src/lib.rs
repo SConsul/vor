@@ -2,10 +2,10 @@
 //!
 //! Tag a function with `#[vor::profile]`, a whole `impl` with
 //! `#[vor::all_functions]`, or open a scoped block with
-//! [`profile_scope!`]. Each tag emits both a `puffin` scope
-//! (frame-buffer source for an in-app flame chart) and a `tracing`
-//! span (sink source: Chrome-trace file on `mac`, DevTools timeline
-//! on `web`).
+//! [`profile_scope!`]. Each tag emits a `puffin` scope (frame-buffer
+//! source for an in-app flame chart), a `tracing` span (sink source:
+//! Chrome-trace file on `mac`, DevTools timeline on `web`), and —
+//! under the `cuda` feature — an NVTX range for NVIDIA Nsight Systems.
 //!
 //! Frame boundaries: call [`frame_mark`] once per rendered frame so
 //! puffin can group scopes by frame.
@@ -30,6 +30,37 @@ pub use vor_macros::{all_functions, profile, skip};
 pub use puffin as __priv_puffin;
 #[doc(hidden)]
 pub use tracing as __priv_tracing;
+
+/// NVTX range guard the profiling macros open alongside their puffin
+/// scope, so instrumented code also shows up on an NVIDIA Nsight
+/// Systems timeline.
+///
+/// Real under the `cuda` feature; a zero-sized no-op otherwise, so
+/// the macros can emit the call unconditionally.
+#[cfg(feature = "cuda")]
+#[doc(hidden)]
+#[must_use = "bind the guard so the NVTX range stays open for the scope"]
+pub struct __NvtxRange {
+    _guard: nvtx::RangeGuard,
+}
+
+#[cfg(feature = "cuda")]
+#[doc(hidden)]
+pub fn __nvtx_range(name: &str) -> __NvtxRange {
+    __NvtxRange {
+        _guard: nvtx::range!("{name}"),
+    }
+}
+
+#[cfg(not(feature = "cuda"))]
+#[doc(hidden)]
+pub struct __NvtxRange;
+
+#[cfg(not(feature = "cuda"))]
+#[doc(hidden)]
+pub const fn __nvtx_range(_name: &str) -> __NvtxRange {
+    __NvtxRange
+}
 
 #[cfg(feature = "web")]
 pub use crate::browser::BrowserSink;
