@@ -18,6 +18,7 @@ io-kit-sys = "0.5"
 js-sys = "0.3"
 libc = "0.2"
 memory-stats = "1"
+nvml-wrapper = "0.12"
 nvtx = "1.3"
 proc-macro2 = "1"
 puffin = "0.20"
@@ -52,8 +53,11 @@ version.workspace = true
 workspace = true
 
 [features]
-cuda = ["dep:nvtx"]
+cuda = ["dep:nvml-wrapper", "dep:nvtx", "gpu"]
 default = []
+# Internal: turned on by any platform with a GPU backend (mac, cuda).
+# Gates the panel's GPU rows + the polling collector.
+gpu = []
 mac = [
     "dep:core-foundation",
     "dep:io-kit-sys",
@@ -61,6 +65,7 @@ mac = [
     "dep:memory-stats",
     "dep:tracing-chrome",
     "dep:tracing-subscriber",
+    "gpu",
 ]
 viz = ["dep:egui"]
 web = ["dep:js-sys", "dep:tracing-wasm", "dep:web-sys", "puffin/web"]
@@ -76,6 +81,7 @@ io-kit-sys = { workspace = true, optional = true }
 js-sys = { workspace = true, optional = true }
 libc = { workspace = true, optional = true }
 memory-stats = { workspace = true, optional = true }
+nvml-wrapper = { workspace = true, optional = true }
 nvtx = { workspace = true, optional = true }
 puffin.workspace = true
 tracing.workspace = true

@@ -1,0 +1,76 @@
+//! NVIDIA GPU backend via NVML.
+//!
+//! `nvml-wrapper` loads `libnvidia-ml` from the installed driver at
+//! runtime (no CUDA toolkit needed to build), so this compiles
+//! anywhere but only yields data on a machine with an NVIDIA driver.
+//!
+//! Maps onto the shared rows: `gpu_util` from utilization, `gpu_power`
+//! from power draw, `pcie` from PCIe TX+RX. NVML exposes no SM-occupancy
+//! counter, so that row is macOS-only and left at zero here.
+
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use nvml_wrapper::Nvml;
+use nvml_wrapper::enum_wrappers::device::PcieUtilCounter;
+use nvml_wrapper::error::NvmlError;
+
+use super::GpuReading;
+
+pub(super) struct Sampler {
+    nvml: Nvml,
+}
+
+impl Sampler {
+    pub(super) fn new() -> Self {
+        let nvml =
+            Nvml::init().unwrap_or_else(|e| panic!("NVML init (NVIDIA driver present?): {e}"));
+        Self { nvml }
+    }
+
+    pub(super) fn poll(&mut self) -> GpuReading {
+        // `Device` borrows the `Nvml` handle, so re-fetch it each poll
+        // rather than storing a self-referential pair.
+        let device = self.nvml.device_by_index(0).unwrap();
+        let util = match device.utilization_rates() {
+            Ok(u) => u.gpu as f32,
+            Err(e) => {
+                warn_once(&e);
+                0.0
+            }
+        };
+        let power_w = match device.power_usage() {
+            Ok(milliwatts) => milliwatts as f32 / 1e3,
+            Err(e) => {
+                warn_once(&e);
+                0.0
+            }
+        };
+        // NVML reports PCIe throughput in KB/s; combine both directions.
+        let pcie_bps = match (
+            device.pcie_throughput(PcieUtilCounter::Send),
+            device.pcie_throughput(PcieUtilCounter::Receive),
+        ) {
+            (Ok(tx), Ok(rx)) => (tx as u64 + rx as u64) * 1_000,
+            (Err(e), _) | (_, Err(e)) => {
+                warn_once(&e);
+                0
+            }
+        };
+        GpuReading {
+            util,
+            sm: 0.0,
+            pcie_bps,
+            power_w,
+        }
+    }
+}
+
+/// Some counters aren't supported on every card; tolerate a miss as
+/// zero, warned once so a flat row is traceable rather than mistaken
+/// for an idle GPU.
+fn warn_once(err: &NvmlError) {
+    static WARNED: AtomicBool = AtomicBool::new(false);
+    if !WARNED.swap(true, Ordering::Relaxed) {
+        tracing::warn!("NVML metric unavailable: {err}");
+    }
+}
