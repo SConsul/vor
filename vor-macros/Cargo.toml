@@ -1,5 +1,6 @@
 [package]
 authors.workspace = true
+description = "Profiling attribute macros for vor: #[profile], #[all_functions], #[skip]."
 edition.workspace = true
 license.workspace = true
 name = "vor-macros"

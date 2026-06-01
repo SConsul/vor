@@ -42,10 +42,14 @@ lto = "thin"
 
 [package]
 authors.workspace = true
+categories = ["development-tools::profiling", "visualization"]
+description = "Cross-platform performance instrumentation with an in-app egui panel and live system and GPU metrics."
 edition.workspace = true
 exclude = ["/examples/web"]
+keywords = ["profiling", "puffin", "tracing", "egui", "gpu"]
 license.workspace = true
 name = "vor"
+readme = "README.md"
 repository.workspace = true
 rust-version.workspace = true
 version.workspace = true
