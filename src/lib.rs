@@ -1,7 +1,8 @@
 //! Cross-platform performance instrumentation.
 //!
-//! Tag a function with `#[vor::profile]` or open a scoped block
-//! with [`profile_scope!`]. Each tag emits both a `puffin` scope
+//! Tag a function with `#[vor::profile]`, a whole `impl` with
+//! `#[vor::all_functions]`, or open a scoped block with
+//! [`profile_scope!`]. Each tag emits both a `puffin` scope
 //! (frame-buffer source for an in-app flame chart) and a `tracing`
 //! span (sink source: Chrome-trace file on `mac`, DevTools timeline
 //! on `web`).
@@ -23,7 +24,7 @@ mod sink;
 #[cfg(feature = "viz")]
 pub mod viz;
 
-pub use vor_macros::profile;
+pub use vor_macros::{all_functions, profile, skip};
 
 #[doc(hidden)]
 pub use puffin as __priv_puffin;
