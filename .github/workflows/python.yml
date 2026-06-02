@@ -1,8 +1,10 @@
 # Build the Python bindings (bindings/python) into wheels + sdist and,
-# on a `py-v*` tag, publish to PyPI via trusted publishing (OIDC) - PyPI
-# trusts this repo/workflow, so no token is stored on GitHub. Wheels are
-# abi3-py39, so one wheel per platform covers all CPython >= 3.9. A tag
-# only publishes after the version-sync + smoke jobs pass.
+# on a `v*` tag, publish to PyPI via trusted publishing (OIDC) - PyPI
+# trusts this repo/workflow, so no token is stored on GitHub. The same
+# tag also publishes the Rust crates (see crates.yml), since the crate
+# and the PyPI package share one version. Wheels are abi3-py39, so one
+# wheel per platform covers all CPython >= 3.9. A tag only publishes
+# after the version-sync + smoke jobs pass.
 #
 # Wheels carry GPU rows: macOS builds with `--features mac` (sudo-free
 # IOKit/IOReport), Linux with `--features cuda` (NVML, loaded from the
@@ -13,7 +15,7 @@ name: python
 
 on:
   push:
-    tags: ["py-v*"]
+    tags: ["v*"]
   pull_request:
     paths:
       - "bindings/python/**"
@@ -123,7 +125,7 @@ jobs:
 
   publish:
     name: publish to PyPI
-    if: startsWith(github.ref, 'refs/tags/py-v')
+    if: startsWith(github.ref, 'refs/tags/v')
     needs: [versions, smoke, wheels, sdist]
     runs-on: ubuntu-latest
     # One-time PyPI setup (project settings -> Publishing): add a trusted
