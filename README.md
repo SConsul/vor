@@ -1,6 +1,6 @@
 # vor
 
-Opinionated cross-platform performance instrumentation for Rust that unifies system metrics into a single unified profiler (handles CPU, GPU, and I/O at once). It does both halves of the job: measuring your code, and visualizing the system metrics, live or asynchronously.
+Opinionated cross-platform performance instrumentation for Rust and Python (see [bindings/python](bindings/python)) that unifies system metrics into a single unified profiler (handles CPU, GPU, and I/O at once). It does both halves of the job: measuring your code, and visualizing the system metrics, live or asynchronously.
 
 Annotate a function and the same scope goes to a puffin flame chart, a `tracing` span, and (with the `cuda` feature) an NVTX range. With the `viz` feature, vor also draws an egui panel with that flame chart, frame-rate bars, and live system and GPU metrics.
 
@@ -13,6 +13,7 @@ https://github.com/user-attachments/assets/ac7643ab-504b-4033-98f5-5dc419937414
 - An egui panel with frame bars, a puffin flame chart, and one line plot per metric, with pin, pause, range-select, and zoom.
 - System metrics sampled for you every frame: frame time, resident memory, and per-frame I/O.
 - Headless capture: set `VOR_RECORD` and the same instrumentation streams system, GPU, and named metrics (plus opt-in flame frames) to a `.vor` file you replay later, with no panel in the binary.
+- Python bindings: profile Python with `@vor.profile` and `record_metric`, capturing to the same `.vor` stream the Rust tools read.
 - Live GPU metrics in the panel: Apple Silicon via IOKit and IOReport (no `sudo`), NVIDIA via NVML.
 - Sinks that write a Chrome trace on native or push to the browser DevTools timeline on web.
 
