@@ -1,0 +1,23 @@
+# Standalone crate (own [workspace] below) so it never enters vor's
+# workspace build; maturin builds it into a Python wheel. Build GPU rows
+# in with `--features mac` or `--features cuda`.
+[package]
+name = "vor-py"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+name = "_vor"
+crate-type = ["cdylib"]
+
+[features]
+cuda = ["vor/cuda"]
+mac = ["vor/mac"]
+
+[dependencies]
+pyo3 = { version = "0.24", features = ["abi3-py39", "extension-module"] }
+vor = { path = "../.." }
+
+[workspace]

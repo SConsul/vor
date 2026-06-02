@@ -1,4 +1,6 @@
 /target
 /examples/web/target
 /examples/web/dist
+/bindings/python/target
+__pycache__/
 *.vor

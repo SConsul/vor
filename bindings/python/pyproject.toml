@@ -1,0 +1,23 @@
+[build-system]
+requires = ["maturin>=1.7,<2"]
+build-backend = "maturin"
+
+[project]
+name = "vor"
+description = "Headless profiling capture for Python: per-step metrics + flame scopes to a .vor stream, read back with the Rust vor tooling."
+requires-python = ">=3.9"
+license = { text = "MIT OR Apache-2.0" }
+readme = "README.md"
+keywords = ["profiling", "puffin", "gpu", "ml", "instrumentation"]
+classifiers = ["Programming Language :: Rust"]
+dynamic = ["version"]
+
+[project.urls]
+Repository = "https://github.com/SConsul/vor"
+
+[tool.maturin]
+# Mixed layout: the package lives in python/vor, the compiled extension
+# lands at vor._vor. abi3 means one wheel per platform across CPythons.
+module-name = "vor._vor"
+python-source = "python"
+features = ["pyo3/extension-module"]
