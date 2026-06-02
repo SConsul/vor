@@ -39,6 +39,8 @@ jobs:
       - uses: PyO3/maturin-action@v1
         with:
           working-directory: bindings/python
+          # vor's MSRV is 1.96; the action's pinned default lags it.
+          rust-toolchain: stable
           target: ${{ matrix.platform.target }}
           manylinux: auto
           args: --release --out dist ${{ matrix.platform.args }}
@@ -54,6 +56,7 @@ jobs:
       - uses: PyO3/maturin-action@v1
         with:
           working-directory: bindings/python
+          rust-toolchain: stable
           command: sdist
           args: --out dist
       - uses: actions/upload-artifact@v4
@@ -79,12 +82,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable # for the cargo-run read-back (MSRV 1.96)
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - uses: PyO3/maturin-action@v1
         with:
           working-directory: bindings/python
+          rust-toolchain: stable
           command: build
           manylinux: auto
           args: --release --out dist --features cuda
