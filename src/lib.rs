@@ -25,6 +25,7 @@ mod metrics_acc;
 // wasm, where VOR_RECORD is never set anyway.
 #[cfg(not(target_arch = "wasm32"))]
 mod record;
+mod scope;
 mod sink;
 mod system;
 #[cfg(feature = "viz")]
@@ -79,6 +80,7 @@ pub use crate::mem::current_memory_bytes;
 pub use crate::metrics_acc::{record_metric, record_metric_unit};
 #[cfg(not(target_arch = "wasm32"))]
 pub use crate::record::read::{Frame, MetricColumn, Reader};
+pub use crate::scope::{ScopeGuard, scope};
 pub use crate::sink::{Guard, Sink};
 pub use crate::system::SystemSample;
 
