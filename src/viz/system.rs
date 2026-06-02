@@ -39,18 +39,21 @@ pub struct SystemSample {
 // they would plot flat zeros, so they are dropped entirely. `gpu_sm`
 // is macOS-only since NVML has no SM-occupancy counter.
 pub(super) const SYSTEM_METRICS: &[Metric<SystemSample>] = &[
-    Metric::new("frame_ms", frame_ms_of, "ms"),
-    Metric::new("memory_mb", memory_mb_of, "MB"),
-    Metric::new("io_ms", io_ms_of, "ms"),
-    Metric::new("io_MB", io_mb_of, "MB"),
+    Metric::new("frame_ms", frame_ms_of, "ms")
+        .describe("Wall time between displayed frames. 1000 / frame_ms = FPS."),
+    Metric::new("memory_mb", memory_mb_of, "MB").describe("Resident memory of this process."),
+    Metric::new("io_ms", io_ms_of, "ms")
+        .describe("Wall time spent in I/O this frame, as reported via record_io."),
+    Metric::new("io_MB", io_mb_of, "MB").describe("Bytes transferred this frame, via record_io."),
     #[cfg(feature = "gpu")]
-    Metric::new("gpu_util", gpu_util_of, "%"),
+    Metric::new("gpu_util", gpu_util_of, "%").describe("Overall GPU utilization (0-100%)."),
     #[cfg(feature = "mac")]
-    Metric::new("gpu_sm", gpu_sm_of, "%"),
+    Metric::new("gpu_sm", gpu_sm_of, "%").describe("Shader / renderer-core utilization (0-100%)."),
     #[cfg(feature = "gpu")]
-    Metric::new("pcie", pcie_mbps_of, "MB/s"),
+    Metric::new("pcie", pcie_mbps_of, "MB/s")
+        .describe("PCIe throughput, TX + RX. Always zero on unified-memory Apple Silicon."),
     #[cfg(feature = "gpu")]
-    Metric::new("gpu_power", gpu_power_of, "W"),
+    Metric::new("gpu_power", gpu_power_of, "W").describe("Instantaneous GPU power draw."),
 ];
 
 const fn frame_ms_of(s: &SystemSample) -> f64 {

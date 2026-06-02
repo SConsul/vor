@@ -26,7 +26,9 @@ struct WorkRecord {
 const fn ops_of(r: &WorkRecord) -> f64 {
     r.ops as f64
 }
-const METRICS: &[Metric<WorkRecord>] = &[Metric::new("ops", ops_of, "ops").as_integer()];
+const METRICS: &[Metric<WorkRecord>] = &[Metric::new("ops", ops_of, "ops")
+    .as_integer()
+    .describe("Synthetic per-frame work (hover demo: caller-defined metric).")];
 
 /// Stand-in workload. `#[all_functions]` profiles each method so the
 /// flame chart has named scopes to show.

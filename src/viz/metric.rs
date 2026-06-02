@@ -9,12 +9,14 @@ use crate::viz::layout::PlotLayout;
 ///
 /// `R` is the caller's per-frame record type. `get(&R)` extracts the
 /// scalar to plot. `integer` switches the readout format between
-/// `{:.2}` and `{}`.
+/// `{:.2}` and `{}`. `description`, if set via [`describe`](Self::describe),
+/// shows as a hover tooltip on the row.
 pub struct Metric<R> {
     pub name: &'static str,
     pub unit: &'static str,
     pub get: fn(&R) -> f64,
     pub integer: bool,
+    pub description: &'static str,
 }
 
 // Manual Copy/Clone — the derived ones would imply `R: Copy + Clone`
@@ -33,11 +35,18 @@ impl<R> Metric<R> {
             unit,
             get,
             integer: false,
+            description: "",
         }
     }
 
     pub const fn as_integer(mut self) -> Self {
         self.integer = true;
+        self
+    }
+
+    /// Attach a one-line explanation shown when the row is hovered.
+    pub const fn describe(mut self, description: &'static str) -> Self {
+        self.description = description;
         self
     }
 }
@@ -72,7 +81,10 @@ pub(super) fn metric_row<R>(
     } = view;
     ui.horizontal(|ui| {
         ui.add_sized(Vec2::new(LABEL_COL_W, ROW_H), egui::Label::new(m.name));
-        let (rect, _) = ui.allocate_exact_size(Vec2::new(plot_w, ROW_H), Sense::hover());
+        let (rect, resp) = ui.allocate_exact_size(Vec2::new(plot_w, ROW_H), Sense::hover());
+        if !m.description.is_empty() {
+            resp.on_hover_text(m.description);
+        }
         let painter = ui.painter_at(rect);
         painter.rect_filled(rect, 1.0, Color32::from_gray(22));
 
