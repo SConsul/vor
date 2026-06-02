@@ -40,6 +40,7 @@ pub fn show<R>(
         &frame_view,
         state.system.len(),
         state.pinned,
+        state.selection,
         &mut state.flame_view,
     );
     drop(frame_view);
@@ -74,9 +75,9 @@ fn header_row(ui: &mut egui::Ui, state: &mut PanelState) {
             state.toggle_pause();
         }
         ui.label(if paused {
-            "paused · click any bar to inspect a different frame"
+            "paused · click a bar to inspect · shift-drag to zoom a range · resume to follow"
         } else {
-            "live"
+            "live · click a bar to pause & inspect · shift-drag to zoom a range"
         });
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui

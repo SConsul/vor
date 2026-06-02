@@ -24,7 +24,18 @@ pub(super) fn bars_row(ui: &mut egui::Ui, state: &mut PanelState) {
     }
 
     let n = state.system.len();
-    let layout = PlotLayout::new(rect, n, state.selection, history_capacity);
+    // While actively shift-dragging out a selection, keep the full bar
+    // range visible and hittable; the zoom-to-selection only applies
+    // once the drag settles. Otherwise the fresh 1-frame selection
+    // collapses the layout and the drag can never grow.
+    let shift = ui.input(|i| i.modifiers.shift);
+    let selecting = shift && resp.dragged();
+    let layout = PlotLayout::new(
+        rect,
+        n,
+        if selecting { None } else { state.selection },
+        history_capacity,
+    );
     let bar_w = (layout.slot_w - 1.0).max(1.0);
     let y_max = (bar_warn_threshold * 1.5) as f32;
 
@@ -53,6 +64,18 @@ pub(super) fn bars_row(ui: &mut egui::Ui, state: &mut PanelState) {
         );
     }
 
+    // Brush highlight while dragging out a selection over the
+    // full-view bars.
+    if selecting && let Some((lo, hi)) = state.selection {
+        let x0 = layout.base_x + lo.saturating_sub(layout.range.start) as f32 * layout.slot_w;
+        let x1 = layout.base_x + (hi + 1).saturating_sub(layout.range.start) as f32 * layout.slot_w;
+        painter.rect_filled(
+            Rect::from_min_max(pos2(x0, rect.top()), pos2(x1, rect.bottom())),
+            0.0,
+            Color32::from_white_alpha(28),
+        );
+    }
+
     // Pinned + hover cursors. Hover only renders when no pin is set.
     if let Some(idx) = state.pinned
         && let Some(x) = layout.cursor_x(idx)
@@ -75,7 +98,6 @@ pub(super) fn bars_row(ui: &mut egui::Ui, state: &mut PanelState) {
     // inside it so the flame chart drills into the spike that
     // motivated it). Plain drag scrubs the pin without selecting, so
     // a stray drag never freezes the panel on a range.
-    let shift = ui.input(|i| i.modifiers.shift);
     if shift
         && resp.drag_started()
         && let Some(pos) = resp.interact_pointer_pos()
@@ -83,6 +105,8 @@ pub(super) fn bars_row(ui: &mut egui::Ui, state: &mut PanelState) {
     {
         state.selection = Some((idx, idx));
         state.pinned = Some(idx);
+        // New time window: drop any leftover within-frame zoom.
+        state.reset_flame_zoom();
     }
     if shift
         && resp.dragged()
@@ -104,6 +128,7 @@ pub(super) fn bars_row(ui: &mut egui::Ui, state: &mut PanelState) {
     {
         state.selection = None;
         state.pinned = Some(idx);
+        state.reset_flame_zoom();
     }
 }
 

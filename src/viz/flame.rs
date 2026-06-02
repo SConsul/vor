@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use egui::{Align2, Color32, FontId, Rect, Sense, Vec2, pos2};
+use egui::{Align2, Color32, FontId, Rect, Sense, Stroke, Vec2, pos2};
 use puffin::{FrameData, FrameView, Reader, ScopeDetails, ScopeId, Stream};
 
 use crate::viz::color::hash_color;
@@ -17,21 +17,33 @@ pub(super) fn flame_chart<R>(
     view: &FrameView,
     history_len: usize,
     pinned: Option<usize>,
+    selection: Option<(usize, usize)>,
     flame_view: &mut FlameView,
 ) {
+    // A range selection turns the chart into a multi-frame timeline
+    // spanning the selected frames, sharing the bars' time axis; a
+    // single pin shows just that frame.
+    let multi = matches!(selection, Some((lo, hi)) if hi > lo);
     ui.horizontal(|ui| {
-        ui.label(
-            egui::RichText::new("Flame · pinned / latest frame · scroll = zoom · drag = pan")
-                .strong(),
-        );
+        let header = if multi {
+            "Flame · selected range · scroll = zoom · drag = pan"
+        } else {
+            "Flame · pinned / latest frame · scroll = zoom · drag = pan"
+        };
+        ui.label(egui::RichText::new(header).strong());
         if flame_view.width() < 1.0 - 1e-6 && ui.small_button("⤺ reset zoom").clicked() {
             *flame_view = FlameView::FULL;
         }
     });
 
     let recent: Vec<Arc<FrameData>> = view.recent_frames().cloned().collect();
-    let frame = pick_frame::<R>(&recent, history_len, pinned);
-    let Some(frame) = frame else {
+    let frames = match selection {
+        Some((lo, hi)) if hi > lo => frames_for_range(&recent, history_len, lo, hi),
+        _ => pick_frame::<R>(&recent, history_len, pinned)
+            .into_iter()
+            .collect(),
+    };
+    let (Some(first), Some(last)) = (frames.first(), frames.last()) else {
         ui.label("(no scopes captured yet)");
         return;
     };
@@ -42,19 +54,24 @@ pub(super) fn flame_chart<R>(
         .map(|(k, v)| (*k, v.clone()))
         .collect();
 
-    let Ok(unpacked) = frame.unpacked();
-    let (frame_start, frame_end) = frame.range_ns();
-    let frame_dur = (frame_end - frame_start).max(1) as f32;
+    // Absolute-ns span across the chosen frames. puffin scope
+    // timestamps are absolute, so blocks from every frame land on one
+    // axis without per-frame offsetting.
+    let span_start = first.range_ns().0;
+    let span_dur = (last.range_ns().1 - span_start).max(1) as f32;
 
     let mut blocks: Vec<Block> = Vec::new();
-    for stream_info in unpacked.thread_streams.values() {
-        collect(
-            Reader::from_start(&stream_info.stream),
-            &stream_info.stream,
-            &names,
-            0,
-            &mut blocks,
-        );
+    for frame in &frames {
+        let Ok(unpacked) = frame.unpacked();
+        for stream_info in unpacked.thread_streams.values() {
+            collect(
+                Reader::from_start(&stream_info.stream),
+                &stream_info.stream,
+                &names,
+                0,
+                &mut blocks,
+            );
+        }
     }
     if blocks.is_empty() {
         ui.label("(no scopes — add #[vor::profile] to a hot fn)");
@@ -73,6 +90,24 @@ pub(super) fn flame_chart<R>(
     painter.rect_filled(rect, 2.0, Color32::from_gray(20));
 
     let win_w = flame_view.width().max(MIN_VIEW_WIDTH);
+    let frac_to_x = |frac: f32| rect.left() + ((frac - flame_view.start) / win_w) * rect.width();
+
+    // Frame boundaries, so the multi-frame axis reads as discrete
+    // frames lined up in time.
+    if frames.len() > 1 {
+        for frame in &frames {
+            let frac = (frame.range_ns().0 - span_start) as f32 / span_dur;
+            if frac <= flame_view.start || frac >= flame_view.end {
+                continue;
+            }
+            painter.vline(
+                frac_to_x(frac),
+                rect.y_range(),
+                Stroke::new(1.0, Color32::from_gray(38)),
+            );
+        }
+    }
+
     for Block {
         depth,
         name,
@@ -80,19 +115,15 @@ pub(super) fn flame_chart<R>(
         dur_ns,
     } in &blocks
     {
-        let frac_start = (*start_ns - frame_start) as f32 / frame_dur;
-        let frac_w = *dur_ns as f32 / frame_dur;
-        let frac_end = frac_start + frac_w;
+        let frac_start = (*start_ns - span_start) as f32 / span_dur;
+        let frac_end = frac_start + *dur_ns as f32 / span_dur;
         if frac_end <= flame_view.start || frac_start >= flame_view.end {
             continue;
         }
-        let x0 = ((frac_start - flame_view.start) / win_w).max(0.0);
-        let x1 = ((frac_end - flame_view.start) / win_w).min(1.0);
+        let x0 = frac_to_x(frac_start).max(rect.left());
+        let x1 = frac_to_x(frac_end).min(rect.right());
         let y = rect.top() + *depth as f32 * ROW_H;
-        let block = Rect::from_min_max(
-            pos2(rect.left() + x0 * rect.width(), y + 1.0),
-            pos2(rect.left() + x1 * rect.width(), y + ROW_H - 1.0),
-        );
+        let block = Rect::from_min_max(pos2(x0, y + 1.0), pos2(x1, y + ROW_H - 1.0));
         painter.rect_filled(block, 2.0, hash_color(name));
         if block.width() >= 28.0 {
             painter.text(
@@ -104,7 +135,25 @@ pub(super) fn flame_chart<R>(
             );
         }
     }
-    draw_zoom_axis(&painter, rect, frame_dur, *flame_view);
+    draw_zoom_axis(&painter, rect, span_dur, *flame_view);
+}
+
+/// puffin frames for an inclusive system-ring index range, oldest
+/// first. Indices without a retained puffin frame are skipped (the
+/// puffin ring may be shorter than the system ring).
+fn frames_for_range(
+    frames: &[Arc<FrameData>],
+    history_len: usize,
+    lo: usize,
+    hi: usize,
+) -> Vec<Arc<FrameData>> {
+    (lo..=hi)
+        .filter_map(|idx| {
+            let from_end = history_len.saturating_sub(idx + 1);
+            let puffin_idx = frames.len().checked_sub(from_end + 1)?;
+            frames.get(puffin_idx).cloned()
+        })
+        .collect()
 }
 
 fn handle_zoom_pan(ui: &egui::Ui, resp: &egui::Response, rect: Rect, flame_view: &mut FlameView) {

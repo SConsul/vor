@@ -86,6 +86,18 @@ impl PanelState {
     /// Caller should push their `R` workload record exactly once
     /// per `tick` to keep the workload ring aligned with vor's
     /// system ring.
+    ///
+    /// While paused ([`is_paused`](Self::is_paused)) the caller
+    /// should skip both `tick` and that push, so every graph freezes
+    /// together on a stable frame instead of scrolling under the
+    /// pinned cursor:
+    ///
+    /// ```ignore
+    /// if !state.is_paused() {
+    ///     state.tick();
+    ///     history.push_back(record);
+    /// }
+    /// ```
     pub fn tick(&mut self) {
         let started = Instant::now();
         puffin::GlobalProfiler::lock().new_frame();
