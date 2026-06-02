@@ -53,4 +53,16 @@ impl PlotLayout {
         }
         Some(self.base_x + (idx - self.range.start) as f32 * self.slot_w + self.slot_w * 0.5)
     }
+
+    /// The slot index under x-coordinate `x`, or `None` if left of the
+    /// first slot or past the visible range. Maps a pointer to the
+    /// frame it hovers, for the bars' pin / select interaction.
+    pub(super) fn hover_to_idx(&self, x: f32) -> Option<usize> {
+        let rel = (x - self.base_x) / self.slot_w;
+        if rel < 0.0 {
+            return None;
+        }
+        let idx = self.range.start + rel as usize;
+        (idx < self.range.end).then_some(idx)
+    }
 }

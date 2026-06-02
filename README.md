@@ -132,6 +132,18 @@ while let Some(frame) = reader.next_frame().unwrap() {
 
 `next_frame` returns `None` at EOF or a partial trailing record and keeps the buffered bytes, so the same loop reads a finished file (stop at `None`) or one still being written (retry after `None` to pick up new frames as they land).
 
+### Replaying in the panel (`viz`)
+
+With the `viz` feature, `vor::viz::ReplayState` renders a capture through the same frame bars, flame chart, and metric rows as the live panel, fed from the stream instead of in-process sampling:
+
+```rust
+let mut state = vor::viz::ReplayState::open("/scratch/run.vor").unwrap();
+// each egui frame:
+state.show(ui);
+```
+
+With `follow` on (default) it tails a growing file, so you can watch a job live on the same host; off, or once the file stops growing, it is a post-mortem of the last few hundred frames. Click a bar to pause and inspect, shift-drag to zoom a frame range, and if the run captured flame frames the pinned step's flame chart fills in. `examples/replay.rs` wires this into a window. (Very long post-mortem runs that need scrolling past the bounded ring are future work.)
+
 ## The in-app panel (`viz`)
 
 vor owns the system rows (`frame_ms`, `memory_mb`, `io_ms`, `io_MB`, and `gpu_*` where supported). You describe only your own per-frame workload.
@@ -248,6 +260,13 @@ cargo run --features viz --example custom_metrics
 VOR_RECORD=/tmp/run.vor cargo run --example headless              # capture
 VOR_RECORD=/tmp/run.vor VOR_RECORD_FLAME=1 cargo run --example headless --features mac
 cargo run --example headless -- /tmp/run.vor                     # summarize the capture
+```
+
+`examples/replay.rs` opens that capture in the panel, tailing it live or
+replaying it after the fact:
+
+```sh
+cargo run --example replay --features viz,mac -- /tmp/run.vor
 ```
 
 `examples/live_panel.rs` opens a window and renders the live panel, so it doubles

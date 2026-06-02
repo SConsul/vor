@@ -91,6 +91,10 @@ required-features = ["viz"]
 name = "live_panel"
 required-features = ["viz"]
 
+[[example]]
+name = "replay"
+required-features = ["viz"]
+
 [dependencies]
 core-foundation = { workspace = true, optional = true }
 egui = { workspace = true, optional = true }

@@ -66,6 +66,16 @@ pub(super) struct RowView {
     pub history_capacity: usize,
 }
 
+/// Name + unit + formatting for one plotted row. Borrowed, so the
+/// replay viewer can pass runtime strings a [`Metric`]'s `'static`
+/// fields can't carry.
+pub(super) struct RowSpec<'a> {
+    pub name: &'a str,
+    pub unit: &'a str,
+    pub integer: bool,
+    pub description: &'a str,
+}
+
 pub(super) fn metric_row<R>(
     ui: &mut egui::Ui,
     m: &Metric<R>,
@@ -73,6 +83,32 @@ pub(super) fn metric_row<R>(
     view: RowView,
     contribution: Option<f64>,
 ) {
+    let samples: Vec<f64> = history.iter().map(m.get).collect();
+    let spec = RowSpec {
+        name: m.name,
+        unit: m.unit,
+        integer: m.integer,
+        description: m.description,
+    };
+    plot_series(ui, &spec, &samples, view, contribution);
+}
+
+/// Draw one labeled line-plot row: name (with optional hover
+/// description), the plot with cursor, and the trailing stat. Shared by
+/// the live panel ([`metric_row`]) and the replay viewer.
+pub(super) fn plot_series(
+    ui: &mut egui::Ui,
+    spec: &RowSpec,
+    samples: &[f64],
+    view: RowView,
+    contribution: Option<f64>,
+) {
+    let RowSpec {
+        name,
+        unit,
+        integer,
+        description,
+    } = *spec;
     let RowView {
         pinned,
         selection,
@@ -80,31 +116,30 @@ pub(super) fn metric_row<R>(
         history_capacity,
     } = view;
     ui.horizontal(|ui| {
-        let name = ui.add_sized(
+        let label = ui.add_sized(
             Vec2::new(LABEL_COL_W, ROW_H),
-            egui::Label::new(m.name).sense(Sense::hover()),
+            egui::Label::new(name).sense(Sense::hover()),
         );
-        if !m.description.is_empty() {
-            name.on_hover_text(m.description);
+        if !description.is_empty() {
+            label.on_hover_text(description);
         }
         let (rect, _) = ui.allocate_exact_size(Vec2::new(plot_w, ROW_H), Sense::hover());
         let painter = ui.painter_at(rect);
         painter.rect_filled(rect, 1.0, Color32::from_gray(22));
 
-        if history.is_empty() {
+        if samples.is_empty() {
             ui.add_sized(
                 Vec2::new(STAT_COL_W, ROW_H),
-                egui::Label::new(format!("—  {}", m.unit)),
+                egui::Label::new(format!("—  {unit}")),
             );
             return;
         }
 
-        let samples: Vec<f64> = history.iter().map(m.get).collect();
         let layout = PlotLayout::new(rect, samples.len(), selection, history_capacity);
-        draw_line_plot(&painter, rect, &samples, &layout, hash_color(m.name));
+        draw_line_plot(&painter, rect, samples, &layout, hash_color(name));
         draw_cursor(&painter, rect, &layout, pinned);
 
-        let mut label = stat_label(m, &samples, pinned, selection);
+        let mut label = stat_label(unit, integer, samples, pinned, selection);
         if let Some(c) = contribution {
             label.push_str(&format!("  (+{c:.2})"));
         }
@@ -157,8 +192,9 @@ fn draw_cursor(
     );
 }
 
-fn stat_label<R>(
-    m: &Metric<R>,
+fn stat_label(
+    unit: &str,
+    integer: bool,
     samples: &[f64],
     pinned: Option<usize>,
     selection: Option<(usize, usize)>,
@@ -169,24 +205,24 @@ fn stat_label<R>(
     if let Some((lo, hi)) = selection {
         let hi = hi.min(samples.len().saturating_sub(1));
         if lo > hi {
-            return format!("—  {}", m.unit);
+            return format!("—  {unit}");
         }
         let n = (hi - lo + 1).max(1);
         let mean: f64 = samples[lo..=hi].iter().sum::<f64>() / n as f64;
         let peak: f64 = samples[lo..=hi].iter().copied().fold(f64::MIN, f64::max);
-        return if m.integer {
-            format!("μ {}  · max {}  {}", mean as u64, peak as u64, m.unit)
+        return if integer {
+            format!("μ {}  · max {}  {unit}", mean as u64, peak as u64)
         } else {
-            format!("μ {mean:.2}  · max {peak:.2}  {}", m.unit)
+            format!("μ {mean:.2}  · max {peak:.2}  {unit}")
         };
     }
     let v = match pinned.and_then(|i| samples.get(i)) {
         Some(v) => *v,
         None => *samples.last().unwrap(),
     };
-    if m.integer {
-        format!("{}  {}", v as u64, m.unit)
+    if integer {
+        format!("{}  {unit}", v as u64)
     } else {
-        format!("{v:.2}  {}", m.unit)
+        format!("{v:.2}  {unit}")
     }
 }

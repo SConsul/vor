@@ -85,7 +85,7 @@ pub(super) fn bars_row(ui: &mut egui::Ui, state: &mut PanelState) {
             Stroke::new(1.5, Color32::WHITE),
         );
     } else if let Some(pos) = resp.hover_pos()
-        && let Some(idx) = hover_to_idx(&layout, pos.x)
+        && let Some(idx) = layout.hover_to_idx(pos.x)
         && let Some(x) = layout.cursor_x(idx)
     {
         painter.line_segment(
@@ -101,7 +101,7 @@ pub(super) fn bars_row(ui: &mut egui::Ui, state: &mut PanelState) {
     if shift
         && resp.drag_started()
         && let Some(pos) = resp.interact_pointer_pos()
-        && let Some(idx) = hover_to_idx(&layout, pos.x)
+        && let Some(idx) = layout.hover_to_idx(pos.x)
     {
         state.selection = Some((idx, idx));
         state.pinned = Some(idx);
@@ -111,7 +111,7 @@ pub(super) fn bars_row(ui: &mut egui::Ui, state: &mut PanelState) {
     if shift
         && resp.dragged()
         && let Some(pos) = resp.interact_pointer_pos()
-        && let Some(idx) = hover_to_idx(&layout, pos.x)
+        && let Some(idx) = layout.hover_to_idx(pos.x)
         && let Some((anchor, _)) = state.selection
     {
         let (lo, hi) = if anchor <= idx {
@@ -124,22 +124,12 @@ pub(super) fn bars_row(ui: &mut egui::Ui, state: &mut PanelState) {
     }
     if (resp.clicked() || (!shift && resp.dragged()))
         && let Some(pos) = resp.interact_pointer_pos()
-        && let Some(idx) = hover_to_idx(&layout, pos.x)
+        && let Some(idx) = layout.hover_to_idx(pos.x)
     {
         state.selection = None;
         state.pinned = Some(idx);
         state.reset_flame_zoom();
     }
-}
-
-fn hover_to_idx(layout: &PlotLayout, x: f32) -> Option<usize> {
-    let rel = (x - layout.base_x) / layout.slot_w;
-    if rel < 0.0 {
-        return None;
-    }
-    let local = rel as usize;
-    let idx = layout.range.start + local;
-    (idx < layout.range.end).then_some(idx)
 }
 
 fn slowest_in_range(state: &PanelState, lo: usize, hi: usize) -> Option<usize> {
