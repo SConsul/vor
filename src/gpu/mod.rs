@@ -77,7 +77,12 @@ pub(crate) fn ensure_collector() {
         std::thread::Builder::new()
             .name("vor-gpu".into())
             .spawn(|| {
-                let mut sampler = Sampler::new();
+                // No backend (e.g. a cuda-built wheel on a box with no
+                // NVIDIA driver): leave the gpu_* rows at zero rather
+                // than crash. Sampler::new logs why.
+                let Some(mut sampler) = Sampler::new() else {
+                    return;
+                };
                 loop {
                     std::thread::sleep(POLL);
                     store(sampler.poll());
@@ -146,7 +151,7 @@ mod tests {
     /// rate. Catches signature / unit drift a compile check misses.
     #[test]
     fn poll_yields_sane_readings() {
-        let mut sampler = super::mac::Sampler::new();
+        let mut sampler = super::mac::Sampler::new().unwrap();
         std::thread::sleep(std::time::Duration::from_millis(300));
         let r = sampler.poll();
         assert!((0.0..=100.0).contains(&r.util));
@@ -163,7 +168,7 @@ mod tests {
     /// host.
     #[test]
     fn poll_yields_sane_readings() {
-        let mut sampler = super::nvml::Sampler::new();
+        let mut sampler = super::nvml::Sampler::new().unwrap();
         std::thread::sleep(std::time::Duration::from_millis(300));
         let r = sampler.poll();
         assert!((0.0..=100.0).contains(&r.util));

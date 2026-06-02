@@ -21,10 +21,28 @@ pub(super) struct Sampler {
 }
 
 impl Sampler {
-    pub(super) fn new() -> Self {
-        let nvml =
-            Nvml::init().unwrap_or_else(|e| panic!("NVML init (NVIDIA driver present?): {e}"));
-        Self { nvml }
+    /// `None` when NVML can't initialize or no device is present (e.g. a
+    /// cuda-built binary run on a box with no NVIDIA driver), so the
+    /// collector degrades to no GPU rows instead of crashing.
+    pub(super) fn new() -> Option<Self> {
+        let nvml = match Nvml::init() {
+            Ok(nvml) => nvml,
+            Err(e) => {
+                tracing::warn!("NVML init failed; GPU rows unavailable: {e}");
+                return None;
+            }
+        };
+        match nvml.device_count() {
+            Ok(n) if n >= 1 => Some(Self { nvml }),
+            Ok(_) => {
+                tracing::warn!("NVML found no devices; GPU rows unavailable");
+                None
+            }
+            Err(e) => {
+                tracing::warn!("NVML device_count failed; GPU rows unavailable: {e}");
+                None
+            }
+        }
     }
 
     pub(super) fn poll(&mut self) -> GpuReading {

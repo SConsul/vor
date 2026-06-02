@@ -3,12 +3,11 @@
 # token). Wheels are abi3-py39, so one wheel per platform covers all
 # CPython >= 3.9.
 #
-# v0.1 ships metrics-capable wheels: macOS builds with `--features mac`
-# (sudo-free IOKit/IOReport, always safe on a Mac); the Linux wheel is
-# metrics-only because `--features cuda` would panic the GPU collector
-# thread on a CPU-only box. Adding a graceful-NVML fallback in vor would
-# let the Linux wheel carry GPU rows too - then add `--features cuda`
-# to the linux matrix entry.
+# Wheels carry GPU rows: macOS builds with `--features mac` (sudo-free
+# IOKit/IOReport), Linux with `--features cuda` (NVML, loaded from the
+# driver at run time). NVML init degrades gracefully when no NVIDIA
+# driver is present, so the Linux wheel is safe on CPU-only boxes - the
+# gpu_* rows just read zero there.
 name: python
 
 on:
@@ -33,7 +32,7 @@ jobs:
       matrix:
         platform:
           - { runner: macos-14, target: aarch64-apple-darwin, args: "--features mac" }
-          - { runner: ubuntu-latest, target: x86_64, args: "" }
+          - { runner: ubuntu-latest, target: x86_64, args: "--features cuda" }
     steps:
       - uses: actions/checkout@v4
       - uses: PyO3/maturin-action@v1

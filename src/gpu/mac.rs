@@ -75,17 +75,21 @@ pub(super) struct Sampler {
 }
 
 impl Sampler {
-    pub(super) fn new() -> Self {
+    /// `Some` on every real Mac (there is always an `IOAccelerator`).
+    /// The `Option` only matches the NVIDIA backend's signature so the
+    /// shared collector handles both; a Mac with no accelerator is
+    /// genuinely broken and still panics inside `first_accelerator`.
+    pub(super) fn new() -> Option<Self> {
         let accelerator = unsafe { first_accelerator() };
         let energy = unsafe { IoReport::new() };
-        Self {
+        Some(Self {
             accelerator,
             energy,
             k_perf: CFString::new("PerformanceStatistics"),
             k_device: CFString::new("Device Utilization %"),
             k_renderer: CFString::new("Renderer Utilization %"),
             k_mem: CFString::new("In use system memory"),
-        }
+        })
     }
 
     pub(super) fn poll(&mut self) -> GpuReading {
