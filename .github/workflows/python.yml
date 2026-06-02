@@ -1,7 +1,8 @@
 # Build the Python bindings (bindings/python) into wheels + sdist and,
-# on a `py-v*` tag, publish to PyPI using the PYPI_API_TOKEN repo secret.
-# Wheels are abi3-py39, so one wheel per platform covers all CPython
-# >= 3.9. A tag only publishes after the version-sync + smoke jobs pass.
+# on a `py-v*` tag, publish to PyPI via trusted publishing (OIDC) - PyPI
+# trusts this repo/workflow, so no token is stored on GitHub. Wheels are
+# abi3-py39, so one wheel per platform covers all CPython >= 3.9. A tag
+# only publishes after the version-sync + smoke jobs pass.
 #
 # Wheels carry GPU rows: macOS builds with `--features mac` (sudo-free
 # IOKit/IOReport), Linux with `--features cuda` (NVML, loaded from the
@@ -120,14 +121,17 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/py-v')
     needs: [versions, smoke, wheels, sdist]
     runs-on: ubuntu-latest
+    # One-time PyPI setup (project settings -> Publishing): add a trusted
+    # publisher for owner SConsul, repo vor, workflow python.yml,
+    # environment pypi. No secret is stored on GitHub.
+    environment: pypi
+    permissions:
+      id-token: write # OIDC token minted per run; PyPI verifies it
     steps:
       - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
-      # Token auth: store the PyPI API token as the PYPI_API_TOKEN repo
-      # secret (rename here if you used a different name).
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: dist
-          password: ${{ secrets.PYPI_API_TOKEN }}
