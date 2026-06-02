@@ -37,6 +37,8 @@ static GPU_SM_BITS: AtomicU32 = AtomicU32::new(0);
 static PCIE_BPS: AtomicU64 = AtomicU64::new(0);
 #[cfg(all(feature = "gpu", feature = "viz"))]
 static GPU_POWER_BITS: AtomicU32 = AtomicU32::new(0);
+#[cfg(all(feature = "gpu", feature = "viz"))]
+static GPU_MEM_BYTES: AtomicU64 = AtomicU64::new(0);
 
 /// One poll of the platform GPU backend. `sm` is macOS-only; other
 /// backends leave it zero.
@@ -47,6 +49,7 @@ struct GpuReading {
     sm: f32,
     pcie_bps: u64,
     power_w: f32,
+    mem_bytes: u64,
 }
 
 /// Ensure the background GPU poller is running.
@@ -87,11 +90,13 @@ fn store(reading: GpuReading) {
         sm,
         pcie_bps,
         power_w,
+        mem_bytes,
     } = reading;
     GPU_UTIL_BITS.store(util.to_bits(), Ordering::Relaxed);
     GPU_SM_BITS.store(sm.to_bits(), Ordering::Relaxed);
     PCIE_BPS.store(pcie_bps, Ordering::Relaxed);
     GPU_POWER_BITS.store(power_w.to_bits(), Ordering::Relaxed);
+    GPU_MEM_BYTES.store(mem_bytes, Ordering::Relaxed);
 }
 
 #[cfg(all(feature = "gpu", feature = "viz"))]
@@ -109,6 +114,10 @@ pub(crate) fn read_pcie_bps() -> u64 {
 #[cfg(all(feature = "gpu", feature = "viz"))]
 pub(crate) fn read_gpu_power_w() -> f32 {
     f32::from_bits(GPU_POWER_BITS.load(Ordering::Relaxed))
+}
+#[cfg(all(feature = "gpu", feature = "viz"))]
+pub(crate) fn read_gpu_mem_bytes() -> u64 {
+    GPU_MEM_BYTES.load(Ordering::Relaxed)
 }
 
 #[cfg(all(test, feature = "mac", feature = "viz"))]

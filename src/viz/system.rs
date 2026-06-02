@@ -33,6 +33,9 @@ pub struct SystemSample {
     /// Instantaneous GPU power draw in watts.
     #[cfg(feature = "gpu")]
     pub gpu_power_w: f32,
+    /// GPU memory in use, in bytes.
+    #[cfg(feature = "gpu")]
+    pub gpu_mem_bytes: u64,
 }
 
 // GPU rows appear only where a backend supplies them; without one
@@ -54,6 +57,9 @@ pub(super) const SYSTEM_METRICS: &[Metric<SystemSample>] = &[
         .describe("PCIe throughput, TX + RX. Always zero on unified-memory Apple Silicon."),
     #[cfg(feature = "gpu")]
     Metric::new("gpu_power", gpu_power_of, "W").describe("Instantaneous GPU power draw."),
+    #[cfg(feature = "gpu")]
+    Metric::new("gpu_mem", gpu_mem_of, "MB")
+        .describe("GPU memory in use (unified memory on macOS)."),
 ];
 
 const fn frame_ms_of(s: &SystemSample) -> f64 {
@@ -83,6 +89,10 @@ const fn pcie_mbps_of(s: &SystemSample) -> f64 {
 #[cfg(feature = "gpu")]
 const fn gpu_power_of(s: &SystemSample) -> f64 {
     s.gpu_power_w as f64
+}
+#[cfg(feature = "gpu")]
+const fn gpu_mem_of(s: &SystemSample) -> f64 {
+    s.gpu_mem_bytes as f64 / 1e6
 }
 
 /// Sample one frame's system metrics.
@@ -117,5 +127,7 @@ pub(super) fn sample(
         pcie_bps: crate::gpu::read_pcie_bps(),
         #[cfg(feature = "gpu")]
         gpu_power_w: crate::gpu::read_gpu_power_w(),
+        #[cfg(feature = "gpu")]
+        gpu_mem_bytes: crate::gpu::read_gpu_mem_bytes(),
     });
 }

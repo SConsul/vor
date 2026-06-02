@@ -56,11 +56,19 @@ impl Sampler {
                 0
             }
         };
+        let mem_bytes = match device.memory_info() {
+            Ok(m) => m.used,
+            Err(e) => {
+                warn_once(&e);
+                0
+            }
+        };
         GpuReading {
             util,
             sm: 0.0,
             pcie_bps,
             power_w,
+            mem_bytes,
         }
     }
 }

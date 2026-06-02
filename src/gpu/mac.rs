@@ -58,12 +58,20 @@ struct IoReport {
     k_gpu_energy: CFString,
 }
 
+/// One read of the `IOAccelerator` PerformanceStatistics dict.
+struct AccelStats {
+    util: f32,
+    sm: f32,
+    mem_bytes: u64,
+}
+
 pub(super) struct Sampler {
     accelerator: io_registry_entry_t,
     energy: IoReport,
     k_perf: CFString,
     k_device: CFString,
     k_renderer: CFString,
+    k_mem: CFString,
 }
 
 impl Sampler {
@@ -76,21 +84,27 @@ impl Sampler {
             k_perf: CFString::new("PerformanceStatistics"),
             k_device: CFString::new("Device Utilization %"),
             k_renderer: CFString::new("Renderer Utilization %"),
+            k_mem: CFString::new("In use system memory"),
         }
     }
 
     pub(super) fn poll(&mut self) -> GpuReading {
-        let (util, sm) = self.utilization();
+        let AccelStats {
+            util,
+            sm,
+            mem_bytes,
+        } = self.accel_stats();
         let power_w = self.energy.gpu_power_w();
         GpuReading {
             util,
             sm,
             pcie_bps: 0,
             power_w,
+            mem_bytes,
         }
     }
 
-    fn utilization(&self) -> (f32, f32) {
+    fn accel_stats(&self) -> AccelStats {
         unsafe {
             let mut props: CFMutableDictionaryRef = std::ptr::null_mut();
             let kr = IORegistryEntryCreateCFProperties(
@@ -103,10 +117,13 @@ impl Sampler {
             let perf = CFDictionaryGetValue(props, self.k_perf.as_concrete_TypeRef().cast());
             assert!(!perf.is_null());
             let perf = perf as CFDictionaryRef;
-            let device = dict_i64(perf, &self.k_device) as f32;
-            let renderer = dict_i64(perf, &self.k_renderer) as f32;
+            let stats = AccelStats {
+                util: dict_i64(perf, &self.k_device) as f32,
+                sm: dict_i64(perf, &self.k_renderer) as f32,
+                mem_bytes: dict_i64(perf, &self.k_mem) as u64,
+            };
             CFRelease(props.cast());
-            (device, renderer)
+            stats
         }
     }
 }
