@@ -20,8 +20,10 @@ impl Scope {
         Self { name, guard: None }
     }
 
-    fn __enter__(&mut self) {
-        self.guard = Some(vor::scope(&self.name));
+    fn __enter__(mut slf: PyRefMut<'_, Self>) -> PyRefMut<'_, Self> {
+        let guard = vor::scope(&slf.name);
+        slf.guard = Some(guard);
+        slf
     }
 
     // Returning false lets any in-flight exception propagate; dropping
