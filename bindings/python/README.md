@@ -1,9 +1,9 @@
 # vor
 
-Python capture for the [vor](https://github.com/SConsul/vor) profiler.
+Python bindings for the [vor](https://github.com/SConsul/vor) profiler.
 Instrument a training or inference loop, write per-step metrics (and
-optional flame frames) to a `.vor` file, and view it with the Rust vor
-tools.
+optional flame frames) to a `.vor` file, and read it back in Python with
+`vor.Reader`. The GUI replay panel stays in the Rust tools.
 
 ## Install
 
@@ -51,14 +51,38 @@ samples 1 step in N). See `examples/train.py`.
 - `flush()` - write buffered records before exit.
 - `@profile` - flame scope per call, named `module.qualname`.
 - `profile_scope(name)` - flame scope for a `with` block.
+- `Reader(path)` - iterate a capture; each `Frame` has `.system`
+  (aligned to `reader.columns`), `.user` (dict of named scalars), and
+  `.flame` (raw puffin bytes or `None`).
 
-## Viewing a capture
+## Reading a capture
 
-Reading and replaying `.vor` files live in the Rust crate. From a clone:
+```python
+import vor
+
+reader = vor.Reader("/scratch/run.vor")
+for frame in reader:
+    step_ms = frame.system[0]      # columns are reader.columns
+    loss = frame.user.get("loss")
+```
+
+Into a DataFrame for plotting (no pandas dependency in this package):
+
+```python
+import pandas as pd
+
+reader = vor.Reader("/scratch/run.vor")
+cols = [name for name, _unit in reader.columns]
+df = pd.DataFrame(
+    {**dict(zip(cols, f.system)), **f.user} for f in reader
+)
+df["loss"].rolling(50).mean().plot()
+```
+
+The GUI replay panel stays in the Rust crate:
 
 ```sh
-cargo run --example replay --features viz,mac -- /scratch/run.vor  # GUI panel
-cargo run --example headless -- /scratch/run.vor                   # text summary
+cargo run --example replay --features viz,mac -- /scratch/run.vor
 ```
 
 ## Build from source

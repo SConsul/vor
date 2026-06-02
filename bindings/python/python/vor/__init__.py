@@ -28,6 +28,8 @@ import functools
 from typing import TYPE_CHECKING, Callable, TypeVar
 
 from ._vor import (
+    Frame,
+    Reader,
     Scope,
     enable,
     flush,
@@ -44,6 +46,8 @@ if TYPE_CHECKING:
 R = TypeVar("R")
 
 __all__ = [
+    "Frame",
+    "Reader",
     "enable",
     "flush",
     "frame_mark",

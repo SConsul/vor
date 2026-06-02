@@ -28,3 +28,23 @@ class Scope:
         exc_value: BaseException | None,
         traceback: TracebackType | None,
     ) -> bool: ...
+
+class Frame:
+    """One captured frame."""
+
+    system: list[float]  # aligned to Reader.columns
+    user: dict[str, float]  # named scalars this frame
+    flame: bytes | None  # raw puffin frame, or None
+
+class Reader:
+    """Streaming reader over a .vor capture; iterate for `Frame`s."""
+
+    def __init__(self, path: str) -> None: ...
+    @property
+    def columns(self) -> list[tuple[str, str]]: ...  # system (name, unit)
+    @property
+    def user_columns(self) -> list[tuple[str, str]]: ...  # user (name, unit)
+    @property
+    def flame_enabled(self) -> bool: ...
+    def __iter__(self) -> Reader: ...
+    def __next__(self) -> Frame: ...
