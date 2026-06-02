@@ -1,6 +1,6 @@
 # vor
 
-Opinionated cross-platform performance instrumentation for Rust. It does both halves of the job: measuring your code and showing the numbers live, inside the running app, instead of writing a trace you open somewhere else.
+Opinionated cross-platform performance instrumentation for Rust that unifies system metrics into a single unified profiler (handles CPU, GPU, and I/O at once). It does both halves of the job: measuring your code, and visualizing the system metrics, live or asynchronously.
 
 Annotate a function and the same scope goes to a puffin flame chart, a `tracing` span, and (with the `cuda` feature) an NVTX range. With the `viz` feature, vor also draws an egui panel with that flame chart, frame-rate bars, and live system and GPU metrics.
 
@@ -12,6 +12,7 @@ https://github.com/user-attachments/assets/ac7643ab-504b-4033-98f5-5dc419937414
 - The same annotations work on native macOS, web/wasm, and NVIDIA (NVTX).
 - An egui panel with frame bars, a puffin flame chart, and one line plot per metric, with pin, pause, range-select, and zoom.
 - System metrics sampled for you every frame: frame time, resident memory, and per-frame I/O.
+- Headless capture: set `VOR_RECORD` and the same instrumentation streams system, GPU, and named metrics (plus opt-in flame frames) to a `.vor` file you replay later, with no panel in the binary.
 - Live GPU metrics in the panel: Apple Silicon via IOKit and IOReport (no `sudo`), NVIDIA via NVML.
 - Sinks that write a Chrome trace on native or push to the browser DevTools timeline on web.
 
@@ -21,8 +22,10 @@ vor is feature-gated, so pull in only what your platform needs.
 
 ```toml
 [dependencies]
-vor = { git = "https://github.com/SConsul/vor", features = ["viz", "mac"] }
+vor = { version = "0.1", features = ["viz", "mac"] }
 ```
+
+Or `cargo add vor --features viz,mac`.
 
 | feature   | adds                                                                                     |
 | --------- | ---------------------------------------------------------------------------------------- |
@@ -75,6 +78,59 @@ fn main() {
 ```
 
 Until `enable()` is called the puffin half does nothing. The `tracing` half is always live for whatever subscriber you install.
+
+## Headless capture (`VOR_RECORD`)
+
+The panel is one consumer of vor's per-frame samples; a file stream is another. For a headless job (ML training or inference, a server, a batch tool) set `VOR_RECORD` and the same instrumentation writes each `frame_mark` to an append-only `.vor` capture. No panel, no egui, no render loop, and nothing extra in the binary when the variable is unset.
+
+```rust
+fn main() {
+    vor::enable();                     // arms the recorder if VOR_RECORD is set
+    for step in 0..steps {
+        train_step();                  // #[vor::profile] on the hot fns inside
+        vor::record_metric("loss", loss);  // optional named scalars
+        vor::frame_mark();             // one record per step
+    }
+    vor::flush_recording();            // write the tail before exit
+}
+```
+
+```sh
+VOR_RECORD=/scratch/run.vor cargo run --release    # capture
+cargo run --release                                # no recording, instrumentation only
+```
+
+`record_metric(name, value)` is the headless-friendly, generics-free counterpart to a panel `Metric<R>`: the latest value per name is snapshotted into each frame's record. Good for loss, learning rate, tokens/sec, or batch size. To label a row with a unit, call `record_metric_unit(name, unit)` once (e.g. at startup); metrics stay unitless otherwise.
+
+Every metric, system or user, is a column: a `(name, unit)` pair with a stable id, declared once before any value references it. System columns are declared in the header; a user metric is declared the first time it appears, taking the unit registered for it. Frame records then carry values by id, so a name or unit is never repeated per frame. Each record holds one system sample, the frame's user scalars, and (opt-in) one puffin flame frame. Records are length-delimited and compressed one at a time, so a reader can tail a growing file or stop cleanly at a truncated final record left by a crashed job:
+
+```
+[header] [u32 len][lz4 record] [u32 len][lz4 record] ...
+```
+
+The default is metrics-only (tens of bytes per step lz4'd), since that time series is what a long run actually wants. Flame frames are heavier and gated behind env vars:
+
+| variable                | effect                                                          |
+| ----------------------- | --------------------------------------------------------------- |
+| `VOR_RECORD`            | output path (`/scratch/run.vor`); unset disables recording      |
+| `VOR_RECORD_FLAME=1`    | also capture puffin flame frames (default off, metrics only)    |
+| `VOR_RECORD_EVERY=N`    | capture a flame frame on 1 step in N                            |
+| `VOR_RECORD_MAX_FRAMES=N` | stop capturing flame frames after N of them (metrics continue) |
+
+Read a capture back with `vor::Reader` (header columns, then frames one at a time; stops at EOF or a torn trailing record, so the same code reads a finished or still-growing file):
+
+```rust
+let mut reader = vor::Reader::open("/scratch/run.vor").unwrap();
+for column in reader.columns() {            // system columns (name, unit)
+    println!("{} ({})", column.name, column.unit);
+}
+while let Some(frame) = reader.next_frame().unwrap() {
+    // frame.system aligns to reader.columns(); frame.user are (name, value) scalars,
+    // units in reader.user_columns(); frame.flame is a serialized puffin frame.
+}
+```
+
+`next_frame` returns `None` at EOF or a partial trailing record and keeps the buffered bytes, so the same loop reads a finished file (stop at `None`) or one still being written (retry after `None` to pick up new frames as they land).
 
 ## The in-app panel (`viz`)
 
@@ -183,6 +239,15 @@ Neither needs a CUDA toolkit to build. `nvtx` vendors its headers and compiles t
 
 ```sh
 cargo run --features viz --example custom_metrics
+```
+
+`examples/headless.rs` profiles an ML-style loop with no panel, records it when
+`VOR_RECORD` is set, and reads the capture back with `vor::Reader`:
+
+```sh
+VOR_RECORD=/tmp/run.vor cargo run --example headless              # capture
+VOR_RECORD=/tmp/run.vor VOR_RECORD_FLAME=1 cargo run --example headless --features mac
+cargo run --example headless -- /tmp/run.vor                     # summarize the capture
 ```
 
 `examples/live_panel.rs` opens a window and renders the live panel, so it doubles

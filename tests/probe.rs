@@ -23,7 +23,7 @@ fn macro_chain_records_scopes() {
 
     let mut total_scopes = 0usize;
     for f in view.recent_frames() {
-        let Ok(unpacked) = f.unpacked();
+        let unpacked = f.unpacked().unwrap();
         for stream in unpacked.thread_streams.values() {
             total_scopes += puffin::Reader::from_start(&stream.stream)
                 .read_top_scopes()
@@ -69,7 +69,7 @@ fn all_functions_instruments_methods() {
     let view = view.lock();
     let mut total_scopes = 0usize;
     for f in view.recent_frames() {
-        let Ok(unpacked) = f.unpacked();
+        let unpacked = f.unpacked().unwrap();
         for stream in unpacked.thread_streams.values() {
             total_scopes += puffin::Reader::from_start(&stream.stream)
                 .read_top_scopes()

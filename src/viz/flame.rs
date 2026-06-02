@@ -62,7 +62,7 @@ pub(super) fn flame_chart<R>(
 
     let mut blocks: Vec<Block> = Vec::new();
     for frame in &frames {
-        let Ok(unpacked) = frame.unpacked();
+        let unpacked = frame.unpacked().unwrap();
         for stream_info in unpacked.thread_streams.values() {
             collect(
                 Reader::from_start(&stream_info.stream),

@@ -20,6 +20,11 @@ mod gpu;
 mod io_acc;
 mod macros;
 mod mem;
+mod metrics_acc;
+// Capture writes files on a background thread; neither is available on
+// wasm, where VOR_RECORD is never set anyway.
+#[cfg(not(target_arch = "wasm32"))]
+mod record;
 mod sink;
 mod system;
 #[cfg(feature = "viz")]
@@ -71,6 +76,9 @@ pub use crate::chrome::ChromeTraceSink;
 pub use crate::frame::FrameStats;
 pub use crate::io_acc::{IoTick, drain as drain_io, record as record_io};
 pub use crate::mem::current_memory_bytes;
+pub use crate::metrics_acc::{record_metric, record_metric_unit};
+#[cfg(not(target_arch = "wasm32"))]
+pub use crate::record::read::{Frame, MetricColumn, Reader};
 pub use crate::sink::{Guard, Sink};
 pub use crate::system::SystemSample;
 
@@ -78,8 +86,21 @@ pub use crate::system::SystemSample;
 ///
 /// Until enabled, every [`profile`] / [`profile_scope!`] expansion's
 /// puffin half is a no-op; the tracing half is unaffected.
+///
+/// Also arms the headless recorder when `VOR_RECORD` is set, so an ML
+/// job records by setting one env var and changing nothing else.
 pub fn enable() {
     puffin::set_scopes_on(true);
+    #[cfg(not(target_arch = "wasm32"))]
+    crate::record::arm();
+}
+
+/// Block until every captured frame is written to the `VOR_RECORD`
+/// stream. No-op when not recording. Call before exit so a reader sees
+/// the run's final frames.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn flush_recording() {
+    crate::record::flush();
 }
 
 /// Mark a frame boundary in puffin's ring buffer.
@@ -87,6 +108,11 @@ pub fn enable() {
 /// Required for the flame UI to slice scopes into frame-sized
 /// columns. Pair with [`drain_io`] to harvest the same frame's I/O
 /// totals.
+///
+/// When the recorder is armed ([`enable`] with `VOR_RECORD` set), this
+/// also captures the just-closed frame to the stream.
 pub fn frame_mark() {
     puffin::GlobalProfiler::lock().new_frame();
+    #[cfg(not(target_arch = "wasm32"))]
+    crate::record::on_frame_mark();
 }

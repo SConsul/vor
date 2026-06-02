@@ -17,11 +17,12 @@ hdrhistogram = "7"
 io-kit-sys = "0.5"
 js-sys = "0.3"
 libc = "0.2"
+lz4_flex = "0.13"
 memory-stats = "1"
 nvml-wrapper = "0.12"
 nvtx = "1.3"
 proc-macro2 = "1"
-puffin = "0.20"
+puffin = { version = "0.20", features = ["serialization"] }
 quote = "1"
 syn = { version = "2", features = ["full"] }
 tracing = "0.1"
@@ -97,6 +98,7 @@ hdrhistogram.workspace = true
 io-kit-sys = { workspace = true, optional = true }
 js-sys = { workspace = true, optional = true }
 libc = { workspace = true, optional = true }
+lz4_flex.workspace = true
 memory-stats = { workspace = true, optional = true }
 nvml-wrapper = { workspace = true, optional = true }
 nvtx = { workspace = true, optional = true }
