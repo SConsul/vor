@@ -80,11 +80,14 @@ pub(super) fn metric_row<R>(
         history_capacity,
     } = view;
     ui.horizontal(|ui| {
-        ui.add_sized(Vec2::new(LABEL_COL_W, ROW_H), egui::Label::new(m.name));
-        let (rect, resp) = ui.allocate_exact_size(Vec2::new(plot_w, ROW_H), Sense::hover());
+        let name = ui.add_sized(
+            Vec2::new(LABEL_COL_W, ROW_H),
+            egui::Label::new(m.name).sense(Sense::hover()),
+        );
         if !m.description.is_empty() {
-            resp.on_hover_text(m.description);
+            name.on_hover_text(m.description);
         }
+        let (rect, _) = ui.allocate_exact_size(Vec2::new(plot_w, ROW_H), Sense::hover());
         let painter = ui.painter_at(rect);
         painter.rect_filled(rect, 1.0, Color32::from_gray(22));
 
