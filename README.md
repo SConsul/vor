@@ -129,13 +129,13 @@ vor samples these itself on each `tick()`:
 | `io_ms`, `io_MB` | your `record_io(ns, bytes)` calls, drained per frame         | all            |
 | `gpu_util`       | IOKit `IOAccelerator` on `mac`, NVML utilization on `cuda`   | `mac`, `cuda`  |
 | `gpu_sm`         | IOKit `IOAccelerator` renderer utilization                   | `mac`          |
-| `pcie`           | NVML PCIe TX+RX (`mac` has no discrete PCIe link)            | `mac`, `cuda`  |
 | `gpu_power`      | IOReport `GPU Energy` on `mac`, NVML power draw on `cuda`     | `mac`, `cuda`  |
+| `pcie`           | NVML PCIe TX+RX                                              | `cuda`         |
 | `gpu_mem`        | IOKit `IOAccelerator` in-use memory on `mac`, NVML used on `cuda` | `mac`, `cuda` |
 | `gpu_temp`       | NVML core temperature                                        | `cuda`         |
 | `gpu_clock`      | NVML SM clock                                                | `cuda`         |
 
-A background thread the panel starts polls the GPU backend (`mac` or `cuda`, no `sudo`) and the rows show only metrics that backend supplies: `gpu_sm` is macOS-only (NVML has no SM-occupancy counter), and PCIe stays zero on unified-memory Apple Silicon. On a platform with no backend, including the browser (which gives a web page no GPU-telemetry API), the GPU rows are dropped rather than drawn as flat zeros.
+A background thread the panel starts polls the GPU backend (`mac` or `cuda`, no `sudo`) and the rows show only metrics that backend supplies: `gpu_sm` is macOS-only (NVML has no SM-occupancy counter), while `pcie`, `gpu_temp`, and `gpu_clock` are NVIDIA-only (the macOS backend doesn't read them). On a platform with no backend, including the browser (which gives a web page no GPU-telemetry API), the GPU rows are dropped rather than drawn as flat zeros.
 
 Feed I/O time from anywhere, including background threads:
 

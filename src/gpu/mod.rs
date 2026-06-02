@@ -117,7 +117,7 @@ pub(crate) fn read_gpu_util() -> f32 {
 pub(crate) fn read_gpu_sm() -> f32 {
     f32::from_bits(GPU_SM_BITS.load(Ordering::Relaxed))
 }
-#[cfg(all(feature = "gpu", feature = "viz"))]
+#[cfg(all(feature = "cuda", feature = "viz"))]
 pub(crate) fn read_pcie_bps() -> u64 {
     PCIE_BPS.load(Ordering::Relaxed)
 }

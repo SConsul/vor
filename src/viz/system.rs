@@ -27,8 +27,9 @@ pub struct SystemSample {
     /// no equivalent counter.
     #[cfg(feature = "mac")]
     pub gpu_sm: f32,
-    /// PCIe throughput in bytes per second.
-    #[cfg(feature = "gpu")]
+    /// PCIe throughput in bytes per second. NVIDIA only; the macOS
+    /// backend does not read PCIe.
+    #[cfg(feature = "cuda")]
     pub pcie_bps: u64,
     /// Instantaneous GPU power draw in watts.
     #[cfg(feature = "gpu")]
@@ -58,9 +59,9 @@ pub(super) const SYSTEM_METRICS: &[Metric<SystemSample>] = &[
     Metric::new("gpu_util", gpu_util_of, "%").describe("Overall GPU utilization (0-100%)."),
     #[cfg(feature = "mac")]
     Metric::new("gpu_sm", gpu_sm_of, "%").describe("Shader / renderer-core utilization (0-100%)."),
-    #[cfg(feature = "gpu")]
+    #[cfg(feature = "cuda")]
     Metric::new("pcie", pcie_mbps_of, "MB/s")
-        .describe("PCIe throughput, TX + RX. Always zero on unified-memory Apple Silicon."),
+        .describe("PCIe throughput between host and GPU (TX + RX)."),
     #[cfg(feature = "gpu")]
     Metric::new("gpu_power", gpu_power_of, "W").describe("Instantaneous GPU power draw."),
     #[cfg(feature = "gpu")]
@@ -92,7 +93,7 @@ const fn gpu_util_of(s: &SystemSample) -> f64 {
 const fn gpu_sm_of(s: &SystemSample) -> f64 {
     s.gpu_sm as f64
 }
-#[cfg(feature = "gpu")]
+#[cfg(feature = "cuda")]
 const fn pcie_mbps_of(s: &SystemSample) -> f64 {
     s.pcie_bps as f64 / 1e6
 }
@@ -141,7 +142,7 @@ pub(super) fn sample(
         gpu_util: crate::gpu::read_gpu_util(),
         #[cfg(feature = "mac")]
         gpu_sm: crate::gpu::read_gpu_sm(),
-        #[cfg(feature = "gpu")]
+        #[cfg(feature = "cuda")]
         pcie_bps: crate::gpu::read_pcie_bps(),
         #[cfg(feature = "gpu")]
         gpu_power_w: crate::gpu::read_gpu_power_w(),
