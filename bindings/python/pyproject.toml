@@ -3,7 +3,7 @@ requires = ["maturin>=1.7,<2"]
 build-backend = "maturin"
 
 [project]
-name = "vor"
+name = "vor-profile"
 description = "Headless profiling capture for Python: per-step metrics + flame scopes to a .vor stream, read back with the Rust vor tooling."
 requires-python = ">=3.9"
 license = { text = "MIT OR Apache-2.0" }

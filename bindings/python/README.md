@@ -8,8 +8,11 @@ tools.
 ## Install
 
 ```sh
-uv add vor      # or: pip install vor
+uv add vor-profile      # or: pip install vor-profile
 ```
+
+The distribution is `vor-profile` (the name `vor` is taken on PyPI); the
+import is `vor`.
 
 ## Usage
 
