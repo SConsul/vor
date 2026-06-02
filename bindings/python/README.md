@@ -40,6 +40,8 @@ uv run train.py                                # no recording, instrumentation o
 `with vor.profile_scope("name"): ...` mirrors `profile_scope!`. Reading
 and replaying the `.vor` capture stay in the Rust vor tooling.
 
+A runnable version of the above is in `examples/train.py`.
+
 ## API
 
 | function | purpose |
