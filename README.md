@@ -4,6 +4,8 @@ Opinionated cross-platform performance instrumentation for Rust. It does both ha
 
 Annotate a function and the same scope goes to a puffin flame chart, a `tracing` span, and (with the `cuda` feature) an NVTX range. With the `viz` feature, vor also draws an egui panel with that flame chart, frame-rate bars, and live system and GPU metrics.
 
+https://github.com/user-attachments/assets/ac7643ab-504b-4033-98f5-5dc419937414
+
 ## Highlights
 
 - Macros for functions, methods, and whole `impl` blocks: `#[profile]`, `#[all_functions]`, `#[skip]`. `const fn`s are left alone.
