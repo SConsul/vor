@@ -22,7 +22,7 @@ vor is feature-gated, so pull in only what your platform needs.
 
 ```toml
 [dependencies]
-vor = { version = "0.1", features = ["viz", "mac"] }
+vor = { version = "0.2", features = ["viz", "mac"] }
 ```
 
 Or `cargo add vor --features viz,mac`.
