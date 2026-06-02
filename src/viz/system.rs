@@ -36,6 +36,12 @@ pub struct SystemSample {
     /// GPU memory in use, in bytes.
     #[cfg(feature = "gpu")]
     pub gpu_mem_bytes: u64,
+    /// GPU temperature in °C. NVIDIA only (no clean source on macOS).
+    #[cfg(feature = "cuda")]
+    pub gpu_temp_c: f32,
+    /// GPU SM clock in MHz. NVIDIA only.
+    #[cfg(feature = "cuda")]
+    pub gpu_clock_mhz: f32,
 }
 
 // GPU rows appear only where a backend supplies them; without one
@@ -60,6 +66,10 @@ pub(super) const SYSTEM_METRICS: &[Metric<SystemSample>] = &[
     #[cfg(feature = "gpu")]
     Metric::new("gpu_mem", gpu_mem_of, "MB")
         .describe("GPU memory in use (unified memory on macOS)."),
+    #[cfg(feature = "cuda")]
+    Metric::new("gpu_temp", gpu_temp_of, "°C").describe("GPU core temperature."),
+    #[cfg(feature = "cuda")]
+    Metric::new("gpu_clock", gpu_clock_of, "MHz").describe("GPU SM clock frequency."),
 ];
 
 const fn frame_ms_of(s: &SystemSample) -> f64 {
@@ -93,6 +103,14 @@ const fn gpu_power_of(s: &SystemSample) -> f64 {
 #[cfg(feature = "gpu")]
 const fn gpu_mem_of(s: &SystemSample) -> f64 {
     s.gpu_mem_bytes as f64 / 1e6
+}
+#[cfg(feature = "cuda")]
+const fn gpu_temp_of(s: &SystemSample) -> f64 {
+    s.gpu_temp_c as f64
+}
+#[cfg(feature = "cuda")]
+const fn gpu_clock_of(s: &SystemSample) -> f64 {
+    s.gpu_clock_mhz as f64
 }
 
 /// Sample one frame's system metrics.
@@ -129,5 +147,9 @@ pub(super) fn sample(
         gpu_power_w: crate::gpu::read_gpu_power_w(),
         #[cfg(feature = "gpu")]
         gpu_mem_bytes: crate::gpu::read_gpu_mem_bytes(),
+        #[cfg(feature = "cuda")]
+        gpu_temp_c: crate::gpu::read_gpu_temp_c(),
+        #[cfg(feature = "cuda")]
+        gpu_clock_mhz: crate::gpu::read_gpu_clock_mhz(),
     });
 }

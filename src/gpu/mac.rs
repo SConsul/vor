@@ -101,6 +101,10 @@ impl Sampler {
             pcie_bps: 0,
             power_w,
             mem_bytes,
+            // Temperature / clock have no clean public source on Apple
+            // Silicon; left zero (the rows are cuda-gated anyway).
+            temp_c: 0.0,
+            clock_mhz: 0.0,
         }
     }
 

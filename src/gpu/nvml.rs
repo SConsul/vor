@@ -11,7 +11,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use nvml_wrapper::Nvml;
-use nvml_wrapper::enum_wrappers::device::PcieUtilCounter;
+use nvml_wrapper::enum_wrappers::device::{Clock, PcieUtilCounter, TemperatureSensor};
 use nvml_wrapper::error::NvmlError;
 
 use super::GpuReading;
@@ -63,12 +63,28 @@ impl Sampler {
                 0
             }
         };
+        let temp_c = match device.temperature(TemperatureSensor::Gpu) {
+            Ok(c) => c as f32,
+            Err(e) => {
+                warn_once(&e);
+                0.0
+            }
+        };
+        let clock_mhz = match device.clock_info(Clock::SM) {
+            Ok(mhz) => mhz as f32,
+            Err(e) => {
+                warn_once(&e);
+                0.0
+            }
+        };
         GpuReading {
             util,
             sm: 0.0,
             pcie_bps,
             power_w,
             mem_bytes,
+            temp_c,
+            clock_mhz,
         }
     }
 }

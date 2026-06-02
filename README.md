@@ -132,6 +132,8 @@ vor samples these itself on each `tick()`:
 | `pcie`           | NVML PCIe TX+RX (`mac` has no discrete PCIe link)            | `mac`, `cuda`  |
 | `gpu_power`      | IOReport `GPU Energy` on `mac`, NVML power draw on `cuda`     | `mac`, `cuda`  |
 | `gpu_mem`        | IOKit `IOAccelerator` in-use memory on `mac`, NVML used on `cuda` | `mac`, `cuda` |
+| `gpu_temp`       | NVML core temperature                                        | `cuda`         |
+| `gpu_clock`      | NVML SM clock                                                | `cuda`         |
 
 A background thread the panel starts polls the GPU backend (`mac` or `cuda`, no `sudo`) and the rows show only metrics that backend supplies: `gpu_sm` is macOS-only (NVML has no SM-occupancy counter), and PCIe stays zero on unified-memory Apple Silicon. On a platform with no backend, including the browser (which gives a web page no GPU-telemetry API), the GPU rows are dropped rather than drawn as flat zeros.
 
