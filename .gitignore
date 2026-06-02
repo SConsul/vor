@@ -4,4 +4,8 @@
 /bindings/python/target
 __pycache__/
 .venv/
+# compiled extension dropped into the package by `maturin develop`
+*.abi3.so
+*.so
+*.pyd
 *.vor
