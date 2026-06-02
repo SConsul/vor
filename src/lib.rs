@@ -21,6 +21,7 @@ mod io_acc;
 mod macros;
 mod mem;
 mod sink;
+mod system;
 #[cfg(feature = "viz")]
 pub mod viz;
 
@@ -71,6 +72,7 @@ pub use crate::frame::FrameStats;
 pub use crate::io_acc::{IoTick, drain as drain_io, record as record_io};
 pub use crate::mem::current_memory_bytes;
 pub use crate::sink::{Guard, Sink};
+pub use crate::system::SystemSample;
 
 /// Turn on puffin scope collection process-wide.
 ///

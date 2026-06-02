@@ -2,11 +2,11 @@ use std::collections::VecDeque;
 
 use web_time::Instant;
 
+use crate::system::SYSTEM_COLUMNS;
 use crate::viz::bars::bars_row;
 use crate::viz::flame::flame_chart;
 use crate::viz::metric::{LABEL_COL_W, Metric, RowView, STAT_COL_W, metric_row};
 use crate::viz::state::PanelState;
-use crate::viz::system::SYSTEM_METRICS;
 
 /// Render the profiler panel.
 ///
@@ -56,9 +56,10 @@ pub fn show<R>(
     // Profiler's own main-thread cost is a frame-time quantity, so it
     // only annotates the frame_ms row.
     let load_ms = state.profiler_load_ns / 1e6;
-    for m in SYSTEM_METRICS {
-        let show_load = state.show_profiler_load && m.name == "frame_ms";
-        metric_row(ui, m, &state.system, view, show_load.then_some(load_ms));
+    for c in SYSTEM_COLUMNS {
+        let m = Metric::new(c.name, c.get, c.unit).describe(c.description);
+        let show_load = state.show_profiler_load && c.name == "frame_ms";
+        metric_row(ui, &m, &state.system, view, show_load.then_some(load_ms));
     }
     for m in metrics {
         metric_row(ui, m, history, view, None);

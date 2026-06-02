@@ -2,9 +2,10 @@
 //!
 //! [`ensure_collector`] spawns a background thread that polls the
 //! platform GPU backend and stores the latest reading in atomics;
-//! [`PanelState::tick`](crate::viz::PanelState::tick) snapshots them
-//! into each frame's [`SystemSample`](crate::viz::SystemSample). The
-//! panel starts the collector itself, so callers wire up nothing.
+//! [`sample_now`](crate::system::sample_now) snapshots them into each
+//! frame's [`SystemSample`](crate::SystemSample). The live panel and
+//! the headless recorder each call [`ensure_collector`] when they
+//! start, so callers wire up nothing.
 //!
 //! Backends are feature-gated:
 //! - `mac`: IOKit `IOAccelerator` (util / SM) + the private IOReport
@@ -14,39 +15,39 @@
 //!   counter, so that row is dropped on NVIDIA.
 //! - `web` / no platform feature: no API available; no GPU rows.
 
-#[cfg(all(feature = "gpu", feature = "viz"))]
+#[cfg(feature = "gpu")]
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
-#[cfg(all(feature = "mac", feature = "viz"))]
+#[cfg(feature = "mac")]
 mod mac;
-#[cfg(all(feature = "cuda", not(feature = "mac"), feature = "viz"))]
+#[cfg(all(feature = "cuda", not(feature = "mac")))]
 mod nvml;
 
 // Pick the platform backend. `mac` wins if both are somehow enabled;
 // they never coexist on real hardware.
-#[cfg(all(feature = "mac", feature = "viz"))]
+#[cfg(feature = "mac")]
 use mac::Sampler;
-#[cfg(all(feature = "cuda", not(feature = "mac"), feature = "viz"))]
+#[cfg(all(feature = "cuda", not(feature = "mac")))]
 use nvml::Sampler;
 
-#[cfg(all(feature = "gpu", feature = "viz"))]
+#[cfg(feature = "gpu")]
 static GPU_UTIL_BITS: AtomicU32 = AtomicU32::new(0);
-#[cfg(all(feature = "gpu", feature = "viz"))]
+#[cfg(feature = "gpu")]
 static GPU_SM_BITS: AtomicU32 = AtomicU32::new(0);
-#[cfg(all(feature = "gpu", feature = "viz"))]
+#[cfg(feature = "gpu")]
 static PCIE_BPS: AtomicU64 = AtomicU64::new(0);
-#[cfg(all(feature = "gpu", feature = "viz"))]
+#[cfg(feature = "gpu")]
 static GPU_POWER_BITS: AtomicU32 = AtomicU32::new(0);
-#[cfg(all(feature = "gpu", feature = "viz"))]
+#[cfg(feature = "gpu")]
 static GPU_MEM_BYTES: AtomicU64 = AtomicU64::new(0);
-#[cfg(all(feature = "gpu", feature = "viz"))]
+#[cfg(feature = "gpu")]
 static GPU_TEMP_BITS: AtomicU32 = AtomicU32::new(0);
-#[cfg(all(feature = "gpu", feature = "viz"))]
+#[cfg(feature = "gpu")]
 static GPU_CLOCK_BITS: AtomicU32 = AtomicU32::new(0);
 
 /// One poll of the platform GPU backend. `sm` is macOS-only; `temp`
 /// and `clock` are NVIDIA-only; backends leave fields they lack zero.
-#[cfg(all(feature = "gpu", feature = "viz"))]
+#[cfg(feature = "gpu")]
 #[derive(Clone, Copy)]
 struct GpuReading {
     util: f32,
@@ -61,9 +62,9 @@ struct GpuReading {
 /// Ensure the background GPU poller is running.
 ///
 /// Idempotent and cheap to re-call: the thread is spawned at most
-/// once per process. Called from [`PanelState::new`] so collection
-/// begins with the panel.
-#[cfg(all(feature = "gpu", feature = "viz"))]
+/// once per process. Called when the live panel or the headless
+/// recorder starts, so collection begins with the first consumer.
+#[cfg(feature = "gpu")]
 pub(crate) fn ensure_collector() {
     use std::sync::Once;
     use std::time::Duration;
@@ -86,10 +87,10 @@ pub(crate) fn ensure_collector() {
     });
 }
 
-#[cfg(all(feature = "viz", not(feature = "gpu")))]
+#[cfg(not(feature = "gpu"))]
 pub(crate) const fn ensure_collector() {}
 
-#[cfg(all(feature = "gpu", feature = "viz"))]
+#[cfg(feature = "gpu")]
 fn store(reading: GpuReading) {
     let GpuReading {
         util,
@@ -109,36 +110,36 @@ fn store(reading: GpuReading) {
     GPU_CLOCK_BITS.store(clock_mhz.to_bits(), Ordering::Relaxed);
 }
 
-#[cfg(all(feature = "gpu", feature = "viz"))]
+#[cfg(feature = "gpu")]
 pub(crate) fn read_gpu_util() -> f32 {
     f32::from_bits(GPU_UTIL_BITS.load(Ordering::Relaxed))
 }
-#[cfg(all(feature = "mac", feature = "viz"))]
+#[cfg(feature = "mac")]
 pub(crate) fn read_gpu_sm() -> f32 {
     f32::from_bits(GPU_SM_BITS.load(Ordering::Relaxed))
 }
-#[cfg(all(feature = "cuda", feature = "viz"))]
+#[cfg(feature = "cuda")]
 pub(crate) fn read_pcie_bps() -> u64 {
     PCIE_BPS.load(Ordering::Relaxed)
 }
-#[cfg(all(feature = "gpu", feature = "viz"))]
+#[cfg(feature = "gpu")]
 pub(crate) fn read_gpu_power_w() -> f32 {
     f32::from_bits(GPU_POWER_BITS.load(Ordering::Relaxed))
 }
-#[cfg(all(feature = "gpu", feature = "viz"))]
+#[cfg(feature = "gpu")]
 pub(crate) fn read_gpu_mem_bytes() -> u64 {
     GPU_MEM_BYTES.load(Ordering::Relaxed)
 }
-#[cfg(all(feature = "cuda", feature = "viz"))]
+#[cfg(feature = "cuda")]
 pub(crate) fn read_gpu_temp_c() -> f32 {
     f32::from_bits(GPU_TEMP_BITS.load(Ordering::Relaxed))
 }
-#[cfg(all(feature = "cuda", feature = "viz"))]
+#[cfg(feature = "cuda")]
 pub(crate) fn read_gpu_clock_mhz() -> f32 {
     f32::from_bits(GPU_CLOCK_BITS.load(Ordering::Relaxed))
 }
 
-#[cfg(all(test, feature = "mac", feature = "viz"))]
+#[cfg(all(test, feature = "mac"))]
 mod tests {
     /// Exercises the IOKit + IOReport FFI end-to-end on real
     /// hardware: utilization in range, power a finite non-negative
@@ -154,7 +155,7 @@ mod tests {
     }
 }
 
-#[cfg(all(test, feature = "cuda", not(feature = "mac"), feature = "viz"))]
+#[cfg(all(test, feature = "cuda", not(feature = "mac")))]
 mod tests {
     /// Exercises NVML end-to-end on a machine with an NVIDIA driver:
     /// utilization in range, power a finite non-negative rate. Panics

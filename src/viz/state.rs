@@ -3,7 +3,7 @@ use std::collections::VecDeque;
 use puffin::GlobalFrameView;
 use web_time::Instant;
 
-use crate::viz::system::{SystemSample, sample};
+use crate::system::{SystemSample, sample_now};
 
 /// Persistent state for [`show`](super::show).
 ///
@@ -101,11 +101,11 @@ impl PanelState {
     pub fn tick(&mut self) {
         let started = Instant::now();
         puffin::GlobalProfiler::lock().new_frame();
-        sample(
-            &mut self.system,
-            self.config.history_capacity,
-            &mut self.last_tick,
-        );
+        let s = sample_now(&mut self.last_tick);
+        if self.system.len() >= self.config.history_capacity {
+            self.system.pop_front();
+        }
+        self.system.push_back(s);
         self.last_tick_ns = started.elapsed().as_nanos() as u64;
     }
 

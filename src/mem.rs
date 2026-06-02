@@ -22,6 +22,6 @@ pub fn current_memory_bytes() -> Option<u64> {
 }
 
 #[cfg(not(any(feature = "mac", feature = "web")))]
-pub fn current_memory_bytes() -> Option<u64> {
+pub const fn current_memory_bytes() -> Option<u64> {
     None
 }

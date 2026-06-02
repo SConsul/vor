@@ -14,9 +14,7 @@ mod layout;
 mod metric;
 mod show;
 mod state;
-mod system;
 
 pub use crate::viz::metric::Metric;
 pub use crate::viz::show::show;
 pub use crate::viz::state::{PanelConfig, PanelState};
-pub use crate::viz::system::SystemSample;
