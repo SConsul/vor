@@ -10,6 +10,7 @@ publish = false
 
 [dependencies]
 eframe = { version = "0.38", default-features = false, features = ["default_fonts", "glow"] }
+egui = { version = "0.38", features = ["monochrome_emoji_fonts"] }
 vor = { path = "../..", features = ["viz", "web"] }
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
