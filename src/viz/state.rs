@@ -140,7 +140,7 @@ impl PanelState {
 
     /// Freeze on the latest system sample. No-op if the ring is
     /// empty.
-    pub fn pin_latest(&mut self) {
+    pub const fn pin_latest(&mut self) {
         if !self.system.is_empty() {
             self.pinned = Some(self.system.len() - 1);
         }
