@@ -158,7 +158,7 @@ impl PanelState {
     /// Toggle between "live" (`unpin`) and "paused on latest"
     /// (`pin_latest`). Bind to a hotkey to give callers a quick
     /// pause/resume.
-    pub fn toggle_pause(&mut self) {
+    pub const fn toggle_pause(&mut self) {
         if self.pinned.is_some() {
             self.unpin();
         } else {
