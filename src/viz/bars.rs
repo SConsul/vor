@@ -43,12 +43,12 @@ pub(super) fn bars_row(ui: &mut egui::Ui, state: &mut PanelState) {
     let y_good = rect.bottom() - rect.height() * (bar_good_threshold as f32 / y_max);
     painter.line_segment(
         [pos2(rect.left(), y_good), pos2(rect.right(), y_good)],
-        Stroke::new(1.0, Color32::from_rgb(46, 204, 113)),
+        Stroke::new(1.0_f32, Color32::from_rgb(46, 204, 113)),
     );
     let y_warn = rect.bottom() - rect.height() * (bar_warn_threshold as f32 / y_max);
     painter.line_segment(
         [pos2(rect.left(), y_warn), pos2(rect.right(), y_warn)],
-        Stroke::new(1.0, Color32::from_rgb(231, 76, 60)),
+        Stroke::new(1.0_f32, Color32::from_rgb(231, 76, 60)),
     );
 
     for i in layout.range.clone() {
@@ -82,7 +82,7 @@ pub(super) fn bars_row(ui: &mut egui::Ui, state: &mut PanelState) {
     {
         painter.line_segment(
             [pos2(x, rect.top()), pos2(x, rect.bottom())],
-            Stroke::new(1.5, Color32::WHITE),
+            Stroke::new(1.5_f32, Color32::WHITE),
         );
     } else if let Some(pos) = resp.hover_pos()
         && let Some(idx) = layout.hover_to_idx(pos.x)
@@ -90,7 +90,7 @@ pub(super) fn bars_row(ui: &mut egui::Ui, state: &mut PanelState) {
     {
         painter.line_segment(
             [pos2(x, rect.top()), pos2(x, rect.bottom())],
-            Stroke::new(1.0, Color32::from_gray(180)),
+            Stroke::new(1.0_f32, Color32::from_gray(180)),
         );
     }
 

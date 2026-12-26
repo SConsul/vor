@@ -220,7 +220,7 @@ impl ReplayState {
             (bar_warn_threshold, Color32::from_rgb(231, 76, 60)),
         ] {
             let y = rect.bottom() - rect.height() * (value as f32 / y_max);
-            painter.line_segment([pos2(rect.left(), y), pos2(rect.right(), y)], Stroke::new(1.0, color));
+            painter.line_segment([pos2(rect.left(), y), pos2(rect.right(), y)], Stroke::new(1.0_f32, color));
         }
         for i in layout.range.clone() {
             let frame_ms = self.rows[fm].values[i];
@@ -243,7 +243,7 @@ impl ReplayState {
         {
             painter.line_segment(
                 [pos2(x, rect.top()), pos2(x, rect.bottom())],
-                Stroke::new(1.5, Color32::WHITE),
+                Stroke::new(1.5_f32, Color32::WHITE),
             );
         }
         self.bar_interaction(&resp, &layout, fm, shift);
