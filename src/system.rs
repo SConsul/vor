@@ -18,7 +18,7 @@ use crate::IoTick;
 
 /// One frame's worth of vor-owned system metrics.
 ///
-/// Produced by [`sample_now`] once per displayed frame (live panel) or
+/// Produced by `sample_now` once per displayed frame (live panel) or
 /// per [`frame_mark`](crate::frame_mark) (recorder).
 #[derive(Clone, Copy)]
 pub struct SystemSample {
