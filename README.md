@@ -38,6 +38,8 @@ Or `cargo add vor --features viz,mac`.
 
 These features are independent; combine them as needed, for example `["viz", "mac", "cuda"]`.
 
+The panel draws with your app's egui fonts. egui 0.38 bundles none by default, so enable its `monochrome_emoji_fonts` feature unless you install your own.
+
 ## Instrumenting code
 
 ```rust
