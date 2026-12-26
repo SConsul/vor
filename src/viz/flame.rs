@@ -103,7 +103,7 @@ pub(super) fn flame_chart<R>(
             painter.vline(
                 frac_to_x(frac),
                 rect.y_range(),
-                Stroke::new(1.0, Color32::from_gray(38)),
+                Stroke::new(1.0_f32, Color32::from_gray(38)),
             );
         }
     }

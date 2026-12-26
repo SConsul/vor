@@ -171,7 +171,7 @@ fn draw_line_plot(
             pos2(x, y)
         })
         .collect();
-    painter.add(Shape::line(pts, Stroke::new(1.4, color)));
+    painter.add(Shape::line(pts, Stroke::new(1.4_f32, color)));
 }
 
 fn draw_cursor(
@@ -188,7 +188,7 @@ fn draw_cursor(
     };
     painter.line_segment(
         [pos2(x, rect.top()), pos2(x, rect.bottom())],
-        Stroke::new(1.0, Color32::WHITE),
+        Stroke::new(1.0_f32, Color32::WHITE),
     );
 }
 
