@@ -139,7 +139,7 @@ pub(crate) fn write_frame(w: &mut impl Write, record: &Record) -> io::Result<()>
 
 /// Compress one record body and write it length-delimited.
 fn write_blob(w: &mut impl Write, body: &[u8]) -> io::Result<()> {
-    let blob = lz4_flex::compress_prepend_size(body);
+    let blob = lz4_flex::block::compress_prepend_size(body);
     w.write_all(&(blob.len() as u32).to_le_bytes())?;
     w.write_all(&blob)
 }
@@ -162,7 +162,7 @@ pub(crate) fn try_read_record(buf: &[u8], n_system: usize) -> Option<(usize, Str
 
 /// Decode one length-stripped, lz4-compressed record body.
 fn decode_blob(blob: &[u8], n_system: usize) -> StreamRecord {
-    let body = lz4_flex::decompress_size_prepended(blob).unwrap();
+    let body = lz4_flex::block::decompress_size_prepended(blob).unwrap();
     let mut c = io::Cursor::new(body);
     match read_u8(&mut c).unwrap() {
         TAG_FRAME => StreamRecord::Frame(read_frame_body(&mut c, n_system).unwrap()),
