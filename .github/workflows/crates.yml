@@ -22,7 +22,7 @@ jobs:
       id-token: write # OIDC token minted per run; crates.io verifies it
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable # vor MSRV is 1.96
+      - uses: dtolnay/rust-toolchain@stable # vor MSRV is 1.101
       - uses: rust-lang/crates-io-auth-action@v1
         id: auth
       # Publish vor-macros then vor (vor depends on it; cargo waits for
