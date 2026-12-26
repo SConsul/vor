@@ -41,10 +41,7 @@ pub fn profile(_attr: TokenStream, item: TokenStream) -> TokenStream {
 pub fn all_functions(_attr: TokenStream, item: TokenStream) -> TokenStream {
     let mut block = parse_macro_input!(item as ItemImpl);
     let self_name = short_type_name(&block.self_ty);
-    let trait_name = block
-        .trait_
-        .as_ref()
-        .map(|(_, path, _)| short_path_name(path));
+    let trait_name = block.trait_.as_ref().map(|(path, _)| short_path_name(path));
 
     for item in &mut block.items {
         let ImplItem::Fn(method) = item else {
