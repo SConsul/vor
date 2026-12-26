@@ -19,7 +19,7 @@ js-sys = "0.3"
 libc = "0.2"
 lz4_flex = "0.13"
 memory-stats = "1"
-nvml-wrapper = "0.12"
+nvml-wrapper = "0.13"
 nvtx = "1.3"
 proc-macro2 = "1"
 puffin = { version = "0.20", features = ["serialization"] }
