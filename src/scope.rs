@@ -34,9 +34,9 @@ pub fn scope(name: &str) -> ScopeGuard {
     }
     let ids = SCOPE_IDS.get_or_init(|| Mutex::new(HashMap::new()));
     let mut map = ids.lock().unwrap();
-    let id = *map
-        .entry(name.to_owned())
-        .or_insert_with(|| ThreadProfiler::call(|tp| tp.register_function_scope(name.to_owned(), "", 0)));
+    let id = *map.entry(name.to_owned()).or_insert_with(|| {
+        ThreadProfiler::call(|tp| tp.register_function_scope(name.to_owned(), "", 0))
+    });
     drop(map);
     let offset = ThreadProfiler::call(|tp| tp.begin_scope(id, ""));
     ScopeGuard(Some(offset))
@@ -68,6 +68,9 @@ mod tests {
             .scopes_by_id()
             .values()
             .any(|d| d.name().as_ref() == "py::train_step");
-        assert!(found, "runtime scope name should reach the flame collection");
+        assert!(
+            found,
+            "runtime scope name should reach the flame collection"
+        );
     }
 }

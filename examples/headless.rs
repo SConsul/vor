@@ -90,7 +90,9 @@ fn summarize(path: &str) {
         .map(|c| format!("{} ({})", c.name, c.unit))
         .collect();
     println!("user metrics: {}", user.join(", "));
-    println!("frames: {frames}  flame_frames: {flames}  scopes: {scopes}  final loss: {last_loss:.4}");
+    println!(
+        "frames: {frames}  flame_frames: {flames}  scopes: {scopes}  final loss: {last_loss:.4}"
+    );
 }
 
 /// Decode one captured flame frame and count its scopes, confirming the

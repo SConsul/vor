@@ -31,7 +31,11 @@ fn state() -> &'static Mutex<State> {
 /// was recorded. Cheap and callable from any thread. To label the row
 /// with a unit, call [`record_metric_unit`] once.
 pub fn record_metric(name: &str, value: f64) {
-    state().lock().unwrap().values.insert(name.to_owned(), value);
+    state()
+        .lock()
+        .unwrap()
+        .values
+        .insert(name.to_owned(), value);
 }
 
 /// Attach a unit (e.g. `"ms"`, `"tok/s"`) to a named metric's plotted

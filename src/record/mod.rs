@@ -125,13 +125,7 @@ impl Recorder {
 
     /// The column id for a user metric, declaring it to the stream the
     /// first time it appears. Ids follow the system columns.
-    fn column_id(
-        &self,
-        st: &mut FrameState,
-        tx: &Sender<Msg>,
-        name: String,
-        unit: String,
-    ) -> u16 {
+    fn column_id(&self, st: &mut FrameState, tx: &Sender<Msg>, name: String, unit: String) -> u16 {
         if let Some(&id) = st.user_ids.get(&name) {
             return id;
         }
