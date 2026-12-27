@@ -176,7 +176,9 @@ fn decode_blob(blob: &[u8], n_system: usize) -> StreamRecord {
 }
 
 fn read_frame_body(c: &mut impl Read, n_system: usize) -> io::Result<Record> {
-    let system = (0..n_system).map(|_| read_f64(c)).collect::<io::Result<_>>()?;
+    let system = (0..n_system)
+        .map(|_| read_f64(c))
+        .collect::<io::Result<_>>()?;
     let n_user = read_u16(c)? as usize;
     let user = (0..n_user)
         .map(|_| Ok((read_u16(c)?, read_f64(c)?)))

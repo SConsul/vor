@@ -220,18 +220,27 @@ impl ReplayState {
             (bar_warn_threshold, Color32::from_rgb(231, 76, 60)),
         ] {
             let y = rect.bottom() - rect.height() * (value as f32 / y_max);
-            painter.line_segment([pos2(rect.left(), y), pos2(rect.right(), y)], Stroke::new(1.0_f32, color));
+            painter.line_segment(
+                [pos2(rect.left(), y), pos2(rect.right(), y)],
+                Stroke::new(1.0_f32, color),
+            );
         }
         for i in layout.range.clone() {
             let frame_ms = self.rows[fm].values[i];
             let x = layout.base_x + (i - layout.range.start) as f32 * layout.slot_w;
             let h = (frame_ms as f32 / y_max).clamp(0.02, 1.0) * rect.height();
-            let bar = Rect::from_min_max(pos2(x, rect.bottom() - h), pos2(x + bar_w, rect.bottom()));
-            painter.rect_filled(bar, 0.0, health_color(frame_ms, bar_good_threshold, bar_warn_threshold));
+            let bar =
+                Rect::from_min_max(pos2(x, rect.bottom() - h), pos2(x + bar_w, rect.bottom()));
+            painter.rect_filled(
+                bar,
+                0.0,
+                health_color(frame_ms, bar_good_threshold, bar_warn_threshold),
+            );
         }
         if selecting && let Some((lo, hi)) = self.selection {
             let x0 = layout.base_x + lo.saturating_sub(layout.range.start) as f32 * layout.slot_w;
-            let x1 = layout.base_x + (hi + 1).saturating_sub(layout.range.start) as f32 * layout.slot_w;
+            let x1 =
+                layout.base_x + (hi + 1).saturating_sub(layout.range.start) as f32 * layout.slot_w;
             painter.rect_filled(
                 Rect::from_min_max(pos2(x0, rect.top()), pos2(x1, rect.bottom())),
                 0.0,
@@ -249,7 +258,13 @@ impl ReplayState {
         self.bar_interaction(&resp, &layout, fm, shift);
     }
 
-    fn bar_interaction(&mut self, resp: &egui::Response, layout: &PlotLayout, fm: usize, shift: bool) {
+    fn bar_interaction(
+        &mut self,
+        resp: &egui::Response,
+        layout: &PlotLayout,
+        fm: usize,
+        shift: bool,
+    ) {
         if shift
             && resp.drag_started()
             && let Some(pos) = resp.interact_pointer_pos()
@@ -265,7 +280,11 @@ impl ReplayState {
             && let Some(idx) = layout.hover_to_idx(pos.x)
             && let Some((anchor, _)) = self.selection
         {
-            let (lo, hi) = if anchor <= idx { (anchor, idx) } else { (idx, anchor) };
+            let (lo, hi) = if anchor <= idx {
+                (anchor, idx)
+            } else {
+                (idx, anchor)
+            };
             self.selection = Some((lo, hi));
             self.pinned = self.slowest(fm, lo, hi).or(Some(idx));
         }
@@ -334,7 +353,9 @@ fn decode_flame(bytes: Vec<u8>) -> Arc<FrameData> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::record::format::{Column, Header, Record, VERSION, write_decl, write_frame, write_header};
+    use crate::record::format::{
+        Column, Header, Record, VERSION, write_decl, write_frame, write_header,
+    };
 
     #[test]
     fn ingest_aligns_rows_and_backfills_late_metrics() {
@@ -345,8 +366,14 @@ mod tests {
                 version: VERSION,
                 flame_enabled: false,
                 columns: vec![
-                    Column { name: "frame_ms".to_owned(), unit: "ms".to_owned() },
-                    Column { name: "memory_mb".to_owned(), unit: "MB".to_owned() },
+                    Column {
+                        name: "frame_ms".to_owned(),
+                        unit: "ms".to_owned(),
+                    },
+                    Column {
+                        name: "memory_mb".to_owned(),
+                        unit: "MB".to_owned(),
+                    },
                 ],
             },
         )

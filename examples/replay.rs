@@ -39,5 +39,9 @@ fn main() -> eframe::Result {
             .with_active(true),
         ..Default::default()
     };
-    eframe::run_native("vor replay", options, Box::new(|_cc| Ok(Box::new(App { state }))))
+    eframe::run_native(
+        "vor replay",
+        options,
+        Box::new(|_cc| Ok(Box::new(App { state }))),
+    )
 }
